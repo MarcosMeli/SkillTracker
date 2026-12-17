@@ -1,6 +1,7 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
 import { getEstado, onCambioLocal, setEstado } from './store'
+import { fusionar } from './merge'
 import type { Estado } from './types'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -9,9 +10,10 @@ const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 export const supabase: SupabaseClient | null = url && anon ? createClient(url, anon) : null
 export const syncDisponible = !!supabase
 
-type SyncStatus = 'off' | 'sin-sesion' | 'sincronizando' | 'ok' | 'error'
+type SyncStatus = 'off' | 'sin-sesion' | 'sincronizando' | 'ok' | 'error' | 'offline'
 let status: SyncStatus = supabase ? 'sin-sesion' : 'off'
 let session: Session | null = null
+let ultimoMsg: string | null = null
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
 const setStatus = (s: SyncStatus) => {
@@ -19,58 +21,82 @@ const setStatus = (s: SyncStatus) => {
   emit()
 }
 
-let pushTimer: ReturnType<typeof setTimeout> | undefined
-
-async function push(e: Estado) {
-  if (!supabase || !session) return
-  setStatus('sincronizando')
-  const { error } = await supabase
-    .from('user_state')
-    .upsert({ user_id: session.user.id, data: e, updated_at: e.actualizado })
-  setStatus(error ? 'error' : 'ok')
+// Cola de cambios pendientes: cuántos cambios locales aún no subieron. Persiste entre recargas.
+const KEY_PEND = 'skilltracker:pendientes'
+const KEY_ULT = 'skilltracker:ultimaSync'
+let pendientes = Number(localStorage.getItem(KEY_PEND) ?? 0)
+let ultimaSync = localStorage.getItem(KEY_ULT)
+const setPendientes = (n: number) => {
+  pendientes = n
+  localStorage.setItem(KEY_PEND, String(n))
+  emit()
 }
 
-/** Last-write-wins: gana el estado con `actualizado` más reciente. */
-async function pull() {
+let syncTimer: ReturnType<typeof setTimeout> | undefined
+let enCurso: Promise<void> | null = null
+
+/**
+ * Sincroniza: baja la copia remota, la fusiona con la local (sin perder registros de ningún
+ * dispositivo), guarda el resultado en los dos lados y vacía la cola.
+ */
+async function sincronizar(): Promise<void> {
   if (!supabase || !session) return
-  setStatus('sincronizando')
-  const { data, error } = await supabase
-    .from('user_state')
-    .select('data, updated_at')
-    .eq('user_id', session.user.id)
-    .maybeSingle()
-  if (error) return setStatus('error')
-  const local = getEstado()
-  const remoto = data?.data as Estado | undefined
-  if (remoto && remoto.actualizado > local.actualizado) {
-    setEstado(remoto, { remoto: true })
+  if (!navigator.onLine) return setStatus('offline')
+  if (enCurso) return enCurso
+  enCurso = (async () => {
+    setStatus('sincronizando')
+    const enviados = pendientes
+    const { data, error } = await supabase!.from('user_state').select('data').eq('user_id', session!.user.id).maybeSingle()
+    if (error) return setStatus('error')
+    const local = getEstado()
+    const remoto = data?.data as Estado | undefined
+    let final = local
+    if (remoto) {
+      const r = fusionar(local, remoto)
+      final = r.estado
+      if (r.traidos || r.conflictos) {
+        ultimoMsg = [r.traidos && `${r.traidos} cambios traídos de otro dispositivo`, r.conflictos && `${r.conflictos} conflictos resueltos (quedó la edición más reciente)`]
+          .filter(Boolean)
+          .join(' · ')
+        setEstado(final, { remoto: true })
+      }
+    }
+    const { error: e2 } = await supabase!.from('user_state').upsert({ user_id: session!.user.id, data: final, updated_at: new Date().toISOString() })
+    if (e2) return setStatus('error')
+    setPendientes(Math.max(0, pendientes - enviados))
+    ultimaSync = new Date().toISOString()
+    localStorage.setItem(KEY_ULT, ultimaSync)
     setStatus('ok')
-  } else {
-    await push(local)
-  }
+  })().finally(() => {
+    enCurso = null
+  })
+  return enCurso
 }
 
 export function iniciarSync() {
-  if (!supabase) return
-  onCambioLocal((e) => {
-    clearTimeout(pushTimer)
-    pushTimer = setTimeout(() => push(e), 800)
+  onCambioLocal(() => {
+    if (!supabase) return
+    setPendientes(pendientes + 1)
+    clearTimeout(syncTimer)
+    syncTimer = setTimeout(() => sincronizar(), 1200)
   })
+  if (!supabase) return
   supabase.auth.getSession().then(({ data }) => {
     session = data.session
-    if (session) pull()
+    if (session) sincronizar()
     emit()
   })
   supabase.auth.onAuthStateChange((_ev, s) => {
     const nueva = !session && s
     session = s
     if (!s) setStatus('sin-sesion')
-    else if (nueva) pull()
+    else if (nueva) sincronizar()
     emit()
   })
-  window.addEventListener('online', () => pull())
+  window.addEventListener('online', () => sincronizar())
+  window.addEventListener('offline', () => session && setStatus('offline'))
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') pull()
+    if (document.visibilityState === 'visible') sincronizar()
   })
 }
 
@@ -96,5 +122,5 @@ export function useSync() {
       listeners.delete(l)
     }
   }, [])
-  return { status, email: session?.user.email ?? null, disponible: syncDisponible, sincronizar: pull }
+  return { status, email: session?.user.email ?? null, disponible: syncDisponible, sincronizar, pendientes, ultimaSync, ultimoMsg }
 }

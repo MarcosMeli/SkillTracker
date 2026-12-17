@@ -1,0 +1,88 @@
+import type { Estado, Marca, NotaSesion } from './types'
+
+export interface ResultadoFusion {
+  estado: Estado
+  /** cambios que llegaron del otro lado */
+  traidos: number
+  /** elementos editados en los dos lados (se quedó el más reciente) */
+  conflictos: number
+}
+
+const max = (a?: string, b?: string) => ((a ?? '') > (b ?? '') ? a : b)
+
+/**
+ * Fusiona dos copias del estado sin perder datos:
+ * - historial y pesos: unión por id/fecha, respetando borrados;
+ * - marcas y notas: gana la edición más reciente de cada skill/día;
+ * - logros: unión, con la fecha más antigua;
+ * - recordatorio: el de la copia editada más tarde.
+ */
+export function fusionar(local: Estado, remoto: Estado): ResultadoFusion {
+  let traidos = 0
+  let conflictos = 0
+  const borrados: Record<string, string> = { ...(remoto.borrados ?? {}) }
+  for (const [k, f] of Object.entries(local.borrados ?? {})) borrados[k] = max(borrados[k], f)!
+
+  // historial
+  const porId = new Map(local.historial.map((r) => [r.id, r]))
+  for (const r of remoto.historial) {
+    if (!porId.has(r.id)) {
+      porId.set(r.id, r)
+      traidos++
+    }
+  }
+  const historial = [...porId.values()].filter((r) => !borrados['r:' + r.id]).sort((a, b) => b.fecha.localeCompare(a.fecha))
+
+  // marcas
+  const marcas: Record<string, Marca> = {}
+  const ids = new Set([...Object.keys(local.marcas), ...Object.keys(remoto.marcas)])
+  for (const id of ids) {
+    const a = local.marcas[id]
+    const b = remoto.marcas[id]
+    let m = a && b ? (b.fecha > a.fecha ? b : a) : (a ?? b)
+    if (a && b && (a.nivel !== b.nivel || a.valor !== b.valor)) conflictos++
+    if (m === b && b !== a && !(a && b && a.fecha === b.fecha)) traidos++
+    const tomb = borrados['m:' + id]
+    if (tomb && m && tomb >= m.fecha) m = undefined as unknown as Marca
+    if (m) marcas[id] = m
+  }
+
+  // notas
+  const notas: Record<string, NotaSesion> = { ...(local.notas ?? {}) }
+  for (const [dia, n] of Object.entries(remoto.notas ?? {})) {
+    const l = notas[dia]
+    if (!l) {
+      notas[dia] = n
+      traidos++
+    } else if ((n.fecha ?? '') > (l.fecha ?? '')) {
+      notas[dia] = n
+      conflictos++
+    }
+  }
+
+  // logros
+  const logros: Record<string, string> = { ...(local.logros ?? {}) }
+  for (const [id, f] of Object.entries(remoto.logros ?? {})) logros[id] = logros[id] && logros[id] < f ? logros[id] : f
+
+  // pesos
+  const pesosMap = new Map((local.pesos ?? []).map((p) => [p.fecha, p]))
+  for (const p of remoto.pesos ?? []) if (!pesosMap.has(p.fecha)) pesosMap.set(p.fecha, p)
+  const pesos = [...pesosMap.values()].sort((a, b) => a.fecha.localeCompare(b.fecha))
+
+  const masReciente = remoto.actualizado > local.actualizado ? remoto : local
+  return {
+    estado: {
+      version: 1,
+      marcas,
+      historial,
+      notas,
+      logros,
+      pesos,
+      borrados,
+      recordatorio: masReciente.recordatorio ?? local.recordatorio ?? remoto.recordatorio,
+      actualizado: max(local.actualizado, remoto.actualizado)!,
+    },
+    traidos,
+    conflictos,
+  }
+}

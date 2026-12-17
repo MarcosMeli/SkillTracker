@@ -20,6 +20,13 @@ PWA para trackear las skills de calistenia que vas desbloqueando, sus progresion
 - **Logros**: badges dorados por skill completa e hitos, con aviso al conseguirlos y resumen semanal.
 - **Notas por sesión**: RPE, molestias y sensaciones; aviso de sobrecarga si se repiten molestias o el esfuerzo es muy alto.
 - **Compartir**: imagen PNG del cuerpo con tus % para redes.
+- **Cronómetro manos libres**: cuenta atrás y segundos en voz alta, pitido en la meta, pantalla siempre encendida.
+- **Cámara (detección de pose)**: MediaPipe Pose Landmarker corre en el móvil (wasm servido por la app, modelo lite de Google). Empieza y para el hold según tu postura y avisa si cae la cadera. El vídeo no sale del dispositivo.
+- **Calentamiento y movilidad** según las skills de la rutina del día.
+- **Peso corporal y lastre**: fuerza relativa (1RM estimado / peso) en dominadas, fondos y muscle-up.
+- **Tu nivel**: principiante / intermedio / avanzado / élite por skill (estándares orientativos).
+- **Sincronización offline**: cola de cambios pendientes y fusión entre dispositivos (historial unido, gana la edición más reciente de cada marca o nota).
+- **Accesos rápidos**: mantén pulsado el icono de la app instalada (Registrar serie, Cronómetro, Rutina).
 - **Perfil**: sincronización opcional con Supabase (enlace mágico por email), exportar/importar JSON, volver al perfil inicial.
 
 Funciona offline (service worker) y se puede instalar en la pantalla de inicio.

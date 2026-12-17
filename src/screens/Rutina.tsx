@@ -7,9 +7,11 @@ import { Card, Header, Screen, SectionTitle, Segmented } from '../components/ui'
 import { unidad } from '../lib/catalogo'
 import { rutinaDelDia, type Bloque } from '../lib/rutina'
 import { diasEntrenados, rachaDias, rachaSemanas } from '../lib/sesiones'
-import { diaDe, registrar, useEstado } from '../lib/store'
+import { diaDe, getEstado, registrar, useEstado } from '../lib/store'
 import { DIAS_ENTRE_TESTS } from '../lib/tests'
 import Fuerza from './Fuerza'
+import HoldTimer from '../components/HoldTimer'
+import { calentamientoPara } from '../data/calentamiento'
 
 type Seg = 'hoy' | 'fuerza'
 
@@ -41,6 +43,11 @@ function Hoy({ nav }: { nav: Nav }) {
   const [descanso, setDescanso] = useState<{ fin: number; total: number } | null>(null)
   const [nota, setNota] = useState(false)
   const [test, setTest] = useState(false)
+  const [hold, setHold] = useState<Bloque | null>(null)
+  const [cal, setCal] = useState<Record<string, boolean>>(() => JSON.parse(localStorage.getItem(KEY() + ':cal') ?? '{}'))
+  useEffect(() => localStorage.setItem(KEY() + ':cal', JSON.stringify(cal)), [cal])
+  const calentamiento = useMemo(() => calentamientoPara(rutina.bloques.map((b) => b.skill.id)), [rutina])
+  const calHecho = calentamiento.filter((c) => cal[c.ej.nombre]).length
 
   useEffect(() => localStorage.setItem(KEY(), JSON.stringify(hechas)), [hechas])
 
@@ -82,10 +89,36 @@ function Hoy({ nav }: { nav: Nav }) {
         </div>
       )}
 
+      <SectionTitle derecha={<span className="text-sm text-muted">{calHecho}/{calentamiento.length}</span>}>Calentamiento y movilidad</SectionTitle>
+      <Card className="flex flex-col">
+        {calentamiento.map(({ ej }, i) => {
+          const ok = !!cal[ej.nombre]
+          return (
+            <div key={ej.nombre} className={`flex items-center gap-3 py-1.5 pr-3 pl-1.5 ${i < calentamiento.length - 1 ? 'border-b border-card-2' : ''}`}>
+              <button
+                onClick={() => setCal({ ...cal, [ej.nombre]: !ok })}
+                aria-pressed={ok}
+                aria-label={`Marcar ${ej.nombre}`}
+                className="flex h-10 w-10 shrink-0 items-center justify-center"
+              >
+                <span className={`flex h-6 w-6 items-center justify-center rounded-full ${ok ? 'bg-accent text-accent-ink' : 'border-2 border-chip'}`}>{ok && <IconCheck width={12} height={12} />}</span>
+              </button>
+              <span className={`flex flex-1 flex-col ${ok ? 'opacity-50' : ''}`}>
+                <span className="text-sm">{ej.nombre}</span>
+                <span className="text-xs text-muted">{ej.dosis}</span>
+              </span>
+              <a href={`https://www.youtube.com/results?search_query=${encodeURIComponent(ej.buscar)}`} target="_blank" rel="noreferrer" className="text-xs text-accent">
+                Vídeo
+              </a>
+            </div>
+          )
+        })}
+      </Card>
+
       <SectionTitle>Rutina de hoy</SectionTitle>
       <p className="-mt-2 m-0 text-[13px] text-muted">Generada a partir de tus objetivos. Toca "Serie hecha" al terminar cada serie y arranca el descanso.</p>
       {rutina.bloques.map((b) => (
-        <BloqueCard key={b.skill.id} b={b} hechas={hechas[b.skill.id] ?? 0} onSerie={(v) => serieHecha(b, v)} onAbrir={() => nav.abrirSkill(b.skill.id)} />
+        <BloqueCard key={b.skill.id} b={b} hechas={hechas[b.skill.id] ?? 0} onSerie={(v) => serieHecha(b, v)} onAbrir={() => nav.abrirSkill(b.skill.id)} onHold={() => setHold(b)} />
       ))}
 
       {rutina.fuerza.length > 0 && (
@@ -112,6 +145,22 @@ function Hoy({ nav }: { nav: Nav }) {
       {descanso && <Descanso {...descanso} onFin={() => setDescanso(null)} onMas={() => setDescanso({ fin: descanso.fin + 30000, total: descanso.total + 30 })} />}
       {nota && <NotaSheet onClose={() => setNota(false)} />}
       {test && <TestSheet onClose={() => setTest(false)} />}
+      {hold && (
+        <HoldTimer
+          skillId={hold.skill.id}
+          nivel={hold.nivel}
+          onClose={() => {
+            // si guardó, cuenta como serie hecha
+            const ultimo = getEstado().historial[0]
+            if (ultimo && ultimo.skillId === hold.skill.id && Date.now() - new Date(ultimo.fecha).getTime() < 3000) {
+              const n = (hechas[hold.skill.id] ?? 0) + 1
+              setHechas({ ...hechas, [hold.skill.id]: n })
+              if (n < hold.series) setDescanso({ fin: Date.now() + hold.descanso * 1000, total: hold.descanso })
+            }
+            setHold(null)
+          }}
+        />
+      )}
     </>
   )
 }
@@ -125,7 +174,7 @@ function Stat({ valor, label }: { valor: number | string; label: string }) {
   )
 }
 
-function BloqueCard({ b, hechas, onSerie, onAbrir }: { b: Bloque; hechas: number; onSerie: (v: number) => void; onAbrir: () => void }) {
+function BloqueCard({ b, hechas, onSerie, onAbrir, onHold }: { b: Bloque; hechas: number; onSerie: (v: number) => void; onAbrir: () => void; onHold: () => void }) {
   const [valor, setValor] = useState(b.meta)
   const completo = hechas >= b.series
   const paso = b.metrica === 'segundos' ? 5 : 1
@@ -160,9 +209,16 @@ function BloqueCard({ b, hechas, onSerie, onAbrir }: { b: Bloque; hechas: number
         )}
       </div>
       {!completo ? (
-        <button onClick={() => onSerie(valor)} className="h-11 rounded-xl bg-accent text-sm font-semibold text-accent-ink">
-          Serie hecha ({hechas + 1}/{b.series})
-        </button>
+        <div className="flex gap-2">
+          {b.metrica === 'segundos' && (
+            <button onClick={onHold} className="h-11 flex-1 rounded-xl bg-card-2 text-sm font-semibold">
+              Manos libres
+            </button>
+          )}
+          <button onClick={() => onSerie(valor)} className="h-11 flex-[2] rounded-xl bg-accent text-sm font-semibold text-accent-ink">
+            Serie hecha ({hechas + 1}/{b.series})
+          </button>
+        </div>
       ) : (
         <span className="text-center text-sm font-semibold text-accent-soft">Bloque completado</span>
       )}

@@ -1,0 +1,231 @@
+import { useEffect, useRef, useState } from 'react'
+import { IconX } from './Icons'
+import { getSkill } from '../lib/catalogo'
+import { guiaDe } from '../data/guias'
+import { cargarPose, evaluar, soportaPose, type Punto } from '../lib/pose'
+import { registrar } from '../lib/store'
+import { decir, mantenerPantalla, pitido } from '../lib/voz'
+
+type Fase = 'listo' | 'cuenta' | 'hold' | 'fin'
+
+/**
+ * Cronómetro de holds manos libres: cuenta atrás con voz, cuenta los segundos en voz alta,
+ * pitido al llegar a la meta. Con la cámara, empieza y para solo según tu postura.
+ */
+export default function HoldTimer({ skillId, nivel, onClose }: { skillId: string; nivel: number; onClose: () => void }) {
+  const s = getSkill(skillId)!
+  const meta = guiaDe(skillId, nivel)?.meta ?? s.objetivo
+  const [fase, setFase] = useState<Fase>('listo')
+  const [cuenta, setCuenta] = useState(3)
+  const [seg, setSeg] = useState(0)
+  const [camara, setCamara] = useState(false)
+  const [camEstado, setCamEstado] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
+  const [enPos, setEnPos] = useState(false)
+  const inicio = useRef(0)
+  const ultimoDicho = useRef(0)
+  const soltar = useRef<() => void>(() => {})
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const faseRef = useRef(fase)
+  faseRef.current = fase
+  const puedeCamara = soportaPose(skillId)
+
+  // cuenta atrás 3-2-1
+  useEffect(() => {
+    if (fase !== 'cuenta') return
+    if (cuenta === 0) {
+      pitido(1200, 300)
+      decir('¡Ya!')
+      inicio.current = Date.now()
+      ultimoDicho.current = 0
+      setSeg(0)
+      setFase('hold')
+      return
+    }
+    pitido(660)
+    decir(String(cuenta))
+    const t = setTimeout(() => setCuenta((c) => c - 1), 1000)
+    return () => clearTimeout(t)
+  }, [fase, cuenta])
+
+  // segundos en voz alta: cada segundo hasta 10, luego cada 5
+  useEffect(() => {
+    if (fase !== 'hold') return
+    const t = setInterval(() => {
+      const n = Math.floor((Date.now() - inicio.current) / 1000)
+      setSeg(n)
+      if (n > ultimoDicho.current) {
+        ultimoDicho.current = n
+        if (n === meta) {
+          pitido(1320, 400)
+          decir(`${n}. ¡Meta!`)
+        } else if (n <= 10 || n % 5 === 0) decir(String(n))
+      }
+    }, 100)
+    return () => clearInterval(t)
+  }, [fase, meta])
+
+  useEffect(() => () => soltar.current(), [])
+
+  const empezar = async () => {
+    soltar.current = await mantenerPantalla()
+    decir('Prepárate')
+    setCuenta(3)
+    setFase('cuenta')
+  }
+  const parar = () => {
+    if (faseRef.current !== 'hold') return
+    const n = Math.floor((Date.now() - inicio.current) / 1000)
+    setSeg(n)
+    pitido(440, 400)
+    decir(`${n} segundos`)
+    setFase('fin')
+  }
+
+  // modo cámara: arranca al entrar en posición, para al perderla > 0,8 s
+  useEffect(() => {
+    if (!camara) return
+    let stream: MediaStream | null = null
+    let raf = 0
+    let vivo = true
+    let fuera = 0
+    let ultimoAviso = ''
+    let ultimoAvisoT = 0
+    ;(async () => {
+      try {
+        setCamEstado('Cargando detector de pose…')
+        const [lm, st] = await Promise.all([cargarPose(), navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 }, audio: false })])
+        stream = st
+        if (!vivo) return
+        const v = videoRef.current!
+        v.srcObject = st
+        await v.play()
+        soltar.current = await mantenerPantalla()
+        setCamEstado(null)
+        decir('Ponte de perfil a la cámara')
+        const loop = () => {
+          if (!vivo) return
+          if (v.readyState >= 2) {
+            const res = lm.detectForVideo(v, performance.now())
+            const r = evaluar(skillId, nivel, (res.landmarks[0] ?? []) as Punto[])
+            setEnPos(r.enPosicion)
+            setAviso(r.aviso ?? null)
+            const ahora = Date.now()
+            if (r.aviso && faseRef.current === 'hold' && (r.aviso !== ultimoAviso || ahora - ultimoAvisoT > 4000)) {
+              ultimoAviso = r.aviso
+              ultimoAvisoT = ahora
+              pitido(330, 120)
+            }
+            if (r.enPosicion) {
+              fuera = 0
+              if (faseRef.current === 'listo') {
+                pitido(1200, 300)
+                inicio.current = Date.now()
+                ultimoDicho.current = 0
+                setFase('hold')
+              }
+            } else if (faseRef.current === 'hold') {
+              fuera ||= ahora
+              if (ahora - fuera > 800) parar()
+            }
+          }
+          raf = requestAnimationFrame(loop)
+        }
+        loop()
+      } catch (e) {
+        setCamEstado(e instanceof DOMException && e.name === 'NotAllowedError' ? 'Sin permiso para la cámara' : 'No se pudo iniciar la cámara o el detector')
+      }
+    })()
+    return () => {
+      vivo = false
+      cancelAnimationFrame(raf)
+      stream?.getTracks().forEach((t) => t.stop())
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camara])
+
+  const guardar = () => {
+    if (seg > 0) registrar(skillId, nivel, seg)
+    onClose()
+  }
+
+  const pct = Math.min(100, (seg / meta) * 100)
+  return (
+    <div className="fixed inset-0 z-[55] flex flex-col bg-bg" role="dialog" aria-modal="true" aria-label="Cronómetro manos libres">
+      <div className="pt-safe flex items-center justify-between px-4">
+        <div className="flex flex-col">
+          <span className="text-xs font-semibold text-accent-soft">MANOS LIBRES</span>
+          <span className="text-[15px] font-semibold">{s.progresiones[nivel]}</span>
+        </div>
+        <button aria-label="Cerrar" onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-full bg-card-2 text-muted">
+          <IconX />
+        </button>
+      </div>
+
+      {camara && (
+        <div className="relative mx-4 mt-3 overflow-hidden rounded-2xl bg-black">
+          <video ref={videoRef} playsInline muted className="aspect-[4/3] w-full -scale-x-100 object-cover" />
+          <span className={`absolute top-2 left-2 rounded-full px-2.5 py-1 text-xs font-semibold ${enPos ? 'bg-accent text-accent-ink' : 'bg-black/60 text-fg'}`}>
+            {camEstado ?? (enPos ? 'En posición' : 'Fuera de posición')}
+          </span>
+          {aviso && <span className="absolute right-2 bottom-2 left-2 rounded-xl bg-red-500/85 px-3 py-2 text-center text-sm font-bold text-white">{aviso}</span>}
+        </div>
+      )}
+
+      {/* toda esta zona es un botón grande para parar sin apuntar */}
+      <button
+        onClick={fase === 'hold' ? parar : undefined}
+        disabled={fase !== 'hold'}
+        className="flex flex-1 flex-col items-center justify-center gap-3 disabled:cursor-default"
+        aria-label={fase === 'hold' ? 'Parar' : undefined}
+      >
+        {fase === 'cuenta' ? (
+          <span className="text-[120px] leading-none font-bold text-accent tabular-nums">{cuenta}</span>
+        ) : (
+          <>
+            <span className={`leading-none font-bold tabular-nums ${camara ? 'text-[80px]' : 'text-[120px]'} ${seg >= meta ? 'text-accent' : ''}`}>{seg}</span>
+            <span className="text-muted">segundos · meta {meta} s</span>
+            <div className="h-2 w-60 overflow-hidden rounded-full bg-track">
+              <div className="h-full bg-accent transition-[width]" style={{ width: `${pct}%` }} />
+            </div>
+            {fase === 'hold' && <span className="mt-2 text-sm text-muted">{camara ? 'Para sola al salir de la posición' : 'Toca la pantalla para parar'}</span>}
+          </>
+        )}
+      </button>
+
+      <div className="pb-safe flex flex-col gap-2 px-4 pb-4">
+        {fase === 'listo' && (
+          <>
+            {!camara && (
+              <button onClick={empezar} className="h-14 rounded-2xl bg-accent text-base font-semibold text-accent-ink">
+                Empezar (cuenta atrás 3 s)
+              </button>
+            )}
+            {puedeCamara && (
+              <button onClick={() => setCamara((c) => !c)} className="h-12 rounded-2xl bg-card-2 text-sm font-semibold">
+                {camara ? 'Usar sin cámara' : 'Usar cámara (detecta la postura)'}
+              </button>
+            )}
+            {camara && <span className="text-center text-xs text-muted">Apoya el móvil de forma que se te vea de perfil y entero. Empieza solo al detectar la posición. El vídeo no sale del móvil.</span>}
+          </>
+        )}
+        {fase === 'fin' && (
+          <>
+            <button onClick={guardar} className="h-14 rounded-2xl bg-accent text-base font-semibold text-accent-ink">
+              Guardar {seg} s
+            </button>
+            <button
+              onClick={() => {
+                setSeg(0)
+                setFase('listo')
+              }}
+              className="h-12 rounded-2xl bg-card-2 text-sm font-semibold"
+            >
+              Repetir sin guardar
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

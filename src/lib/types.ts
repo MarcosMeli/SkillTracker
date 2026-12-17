@@ -34,12 +34,21 @@ export interface Registro {
   fecha: string
   /** true si viene de un test de nivel */
   test?: boolean
+  /** kg de lastre (dominadas/fondos lastrados) */
+  lastre?: number
+}
+
+export interface Peso {
+  fecha: string
+  kg: number
 }
 
 export type Zona = 'hombros' | 'codos' | 'munecas' | 'espalda-baja' | 'rodillas'
 
 /** Nota de una sesión (un día de entreno), clave YYYY-MM-DD. */
 export interface NotaSesion {
+  /** última edición, para fusionar entre dispositivos */
+  fecha?: string
   rpe?: number
   molestias: Zona[]
   texto?: string
@@ -59,4 +68,7 @@ export interface Estado {
   /** logroId -> fecha en que se consiguió */
   logros?: Record<string, string>
   recordatorio?: Recordatorio
+  pesos?: Peso[]
+  /** marcas de borrado para la sincronización: 'r:<registroId>' o 'm:<skillId>' -> fecha */
+  borrados?: Record<string, string>
 }

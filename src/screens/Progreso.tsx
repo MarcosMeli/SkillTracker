@@ -13,6 +13,7 @@ import Calendario from '../components/Calendario'
 import NotaSheet from '../components/NotaSheet'
 import Badge from '../components/Badge'
 import { LOGROS } from '../lib/logros'
+import { comparar, resumenTiers, TIERS } from '../lib/estandares'
 import type { GrupoId } from '../lib/types'
 
 type Seg = 'cuerpo' | 'skills' | 'historial' | 'logros'
@@ -174,7 +175,17 @@ function Cuerpo({ nav }: { nav: Nav }) {
 function MisSkills({ nav }: { nav: Nav }) {
   const estado = useEstado()
   const mias = catalogo.skills.filter((s) => estado.marcas[s.id]).sort((a, b) => avanceSkill(b, estado) - avanceSkill(a, estado))
+  const tiers = resumenTiers(estado)
   return (
+    <>
+    <div className="grid grid-cols-4 gap-2">
+      {TIERS.map((t, i) => (
+        <div key={t} className="flex flex-col items-center gap-0.5 rounded-[14px] bg-card px-1 py-2.5">
+          <span className="text-lg font-bold">{tiers[i]}</span>
+          <span className="text-[11px] text-muted">{t}</span>
+        </div>
+      ))}
+    </div>
     <Card className="flex flex-col">
       {mias.length === 0 && <p className="m-0 p-4 text-sm text-muted">Aún no desbloqueaste skills.</p>}
       {mias.map((s, i) => {
@@ -196,10 +207,15 @@ function MisSkills({ nav }: { nav: Nav }) {
               <Bar pct={pct} className="flex-1" />
               <span className="w-24 truncate text-right text-xs text-muted">{s.progresiones[m.nivel]}</span>
             </div>
+            {(() => {
+              const c = comparar(s, estado)
+              return c && c.tier >= 0 ? <span className="text-xs font-semibold text-accent-soft">{TIERS[c.tier]}</span> : null
+            })()}
           </button>
         )
       })}
     </Card>
+    </>
   )
 }
 

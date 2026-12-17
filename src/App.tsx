@@ -6,6 +6,9 @@ import SkillDetalle from './screens/SkillDetalle'
 import Registrar from './screens/Registrar'
 import Rutina from './screens/Rutina'
 import LogroToast from './components/LogroToast'
+import HoldTimer from './components/HoldTimer'
+import { getEstado } from './lib/store'
+import { metricaNivel, getSkill } from './lib/catalogo'
 import Perfil from './screens/Perfil'
 
 export type Tab = 'progreso' | 'skills' | 'rutina' | 'perfil'
@@ -16,10 +19,27 @@ export interface Nav {
   irA: (t: Tab) => void
 }
 
+// Accesos rápidos (atajos del icono de la app): ?accion=registrar | hold, ?tab=rutina
+const params = new URLSearchParams(window.location.search)
+const accion = params.get('accion')
+const tabInicial = (params.get('tab') as Tab | null) ?? 'progreso'
+if (accion || params.get('tab')) history.replaceState(null, '', window.location.pathname)
+
+/** Skill de holds más reciente (para abrir el cronómetro directo). */
+function holdReciente(): { skillId: string; nivel: number } {
+  const e = getEstado()
+  for (const r of e.historial) {
+    const s = getSkill(r.skillId)
+    if (s && metricaNivel(s, r.nivel) === 'segundos') return { skillId: r.skillId, nivel: e.marcas[r.skillId]?.nivel ?? r.nivel }
+  }
+  return { skillId: 'l-sit', nivel: Math.max(0, e.marcas['l-sit']?.nivel ?? 0) }
+}
+
 export default function App() {
-  const [tab, setTab] = useState<Tab>('progreso')
+  const [tab, setTab] = useState<Tab>(['progreso', 'skills', 'rutina', 'perfil'].includes(tabInicial) ? tabInicial : 'progreso')
   const [skillId, setSkillId] = useState<string | null>(null)
-  const [sheet, setSheet] = useState<{ skillId?: string; nivel?: number } | null>(null)
+  const [sheet, setSheet] = useState<{ skillId?: string; nivel?: number } | null>(accion === 'registrar' ? {} : null)
+  const [hold, setHold] = useState<{ skillId: string; nivel: number } | null>(accion === 'hold' ? holdReciente : null)
 
   const mainRef = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -66,6 +86,7 @@ export default function App() {
       </nav>
 
       {sheet && <Registrar inicial={sheet} onClose={() => setSheet(null)} />}
+      {hold && <HoldTimer skillId={hold.skillId} nivel={hold.nivel} onClose={() => setHold(null)} />}
       <LogroToast />
     </div>
   )
