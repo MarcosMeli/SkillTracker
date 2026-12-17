@@ -1,0 +1,42 @@
+export type Metrica = 'reps' | 'segundos'
+export type GrupoId = 'espalda' | 'hombros' | 'pecho' | 'brazos' | 'core' | 'piernas'
+
+export interface Skill {
+  id: string
+  nombre: string
+  metrica: Metrica
+  objetivo: number
+  primarios: string[]
+  secundarios: string[]
+  progresiones: string[]
+  fuerza: string[]
+}
+
+export interface Catalogo {
+  version: number
+  musculos: Record<GrupoId, string[]>
+  skills: Skill[]
+  perfilInicial: Record<string, { nivel: string; valor: number }>
+}
+
+/** Marca actual de una skill: índice de la progresión alcanzada (0-based) y mejor valor en ese nivel. */
+export interface Marca {
+  nivel: number
+  valor: number
+  fecha: string
+}
+
+export interface Registro {
+  id: string
+  skillId: string
+  nivel: number
+  valor: number
+  fecha: string
+}
+
+export interface Estado {
+  version: 1
+  marcas: Record<string, Marca>
+  historial: Registro[]
+  actualizado: string
+}

@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "notas": "Borrador del catálogo. Los nombres de músculos coinciden con react-body-highlighter (MIT) para pintar el diagrama. Las progresiones se basan en guías públicas (r/bodyweightfitness Recommended Routine y progresiones clásicas); no existe un dataset abierto de progresiones de calistenia. 'metrica' es reps o segundos.",
+  "musculos": {
+    "espalda": ["upper-back", "lower-back", "trapezius"],
+    "hombros": ["front-deltoids", "back-deltoids"],
+    "pecho": ["chest"],
+    "brazos": ["biceps", "triceps", "forearm"],
+    "core": ["abs", "obliques"],
+    "piernas": ["quadriceps", "hamstring", "gluteal", "calves", "adductor", "abductors"]
+  },
+  "skills": [
+    {
+      "id": "dead-hang", "nombre": "Dead hang", "metrica": "segundos", "objetivo": 60,
+      "primarios": ["forearm", "upper-back"], "secundarios": ["back-deltoids", "trapezius"],
+      "progresiones": ["Colgado con pies apoyados", "Dead hang 30s", "Dead hang 60s", "Dead hang a una mano"],
+      "fuerza": ["Agarre con toalla", "Farmer walk"]
+    },
+    {
+      "id": "dominadas-supinas", "nombre": "Dominadas supinas (chin-up)", "metrica": "reps", "objetivo": 12,
+      "primarios": ["upper-back", "biceps"], "secundarios": ["forearm", "back-deltoids", "abs"],
+      "progresiones": ["Remo australiano", "Negativas", "Dominada con banda", "Chin-up completa", "Chin-up con lastre"],
+      "fuerza": ["Remo invertido", "Scapular pull", "Curl de bíceps"]
+    },
+    {
+      "id": "dominadas-prono", "nombre": "Dominadas prono (pull-up)", "metrica": "reps", "objetivo": 12,
+      "primarios": ["upper-back", "back-deltoids"], "secundarios": ["biceps", "forearm", "trapezius"],
+      "progresiones": ["Remo australiano", "Negativas", "Dominada con banda", "Pull-up completa", "Pull-up con lastre"],
+      "fuerza": ["Remo invertido", "Scapular pull", "Dead hang"]
+    },
+    {
+      "id": "dominadas-anillas", "nombre": "Dominadas en anillas", "metrica": "reps", "objetivo": 12,
+      "primarios": ["upper-back", "biceps"], "secundarios": ["forearm", "back-deltoids", "abs"],
+      "progresiones": ["Remo en anillas", "Negativas en anillas", "Dominada en anillas", "Dominada en anillas con false grip"],
+      "fuerza": ["Remo en anillas", "Dead hang con false grip"]
+    },
+    {
+      "id": "toes-to-bar", "nombre": "Toes to bar", "metrica": "reps", "objetivo": 15,
+      "primarios": ["abs"], "secundarios": ["obliques", "forearm", "upper-back"],
+      "progresiones": ["Knee raise colgado", "Leg raise a 90°", "Toes to bar", "Toes to bar estricto"],
+      "fuerza": ["Hollow body hold", "Dead hang"]
+    },
+    {
+      "id": "dragon-flag", "nombre": "Dragon flag", "metrica": "reps", "objetivo": 5,
+      "primarios": ["abs"], "secundarios": ["obliques", "lower-back", "gluteal", "upper-back"],
+      "progresiones": ["Negativa con piernas recogidas", "Tuck dragon flag", "Una pierna extendida", "Dragon flag negativa", "Dragon flag completo"],
+      "fuerza": ["Hollow body hold", "Reverse crunch", "Leg raise en banco"]
+    },
+    {
+      "id": "l-sit", "nombre": "L-sit", "metrica": "segundos", "objetivo": 30,
+      "primarios": ["abs", "triceps"], "secundarios": ["quadriceps", "front-deltoids", "obliques"],
+      "progresiones": ["Foot-supported L-sit", "One-leg L-sit", "Tuck L-sit", "L-sit", "V-sit"],
+      "fuerza": ["Compression (pike lifts)", "Support hold en paralelas"]
+    },
+    {
+      "id": "fondos", "nombre": "Fondos en paralelas", "metrica": "reps", "objetivo": 15,
+      "primarios": ["chest", "triceps"], "secundarios": ["front-deltoids"],
+      "progresiones": ["Support hold", "Negativas", "Fondos en paralelas", "Fondos en anillas"],
+      "fuerza": ["Flexiones", "Extensiones de tríceps"]
+    },
+    {
+      "id": "flexiones", "nombre": "Flexiones", "metrica": "reps", "objetivo": 25,
+      "primarios": ["chest", "triceps"], "secundarios": ["front-deltoids", "abs"],
+      "progresiones": ["Flexiones inclinadas", "Flexiones", "Flexiones diamante", "Pseudo planche push-up", "Flexión a una mano"],
+      "fuerza": ["Plancha", "Fondos"]
+    },
+    {
+      "id": "muscle-up", "nombre": "Muscle-up", "metrica": "reps", "objetivo": 5,
+      "primarios": ["upper-back", "chest", "triceps"], "secundarios": ["biceps", "front-deltoids", "abs", "forearm"],
+      "progresiones": ["Dominada al pecho", "Explosive pull-up", "Transición con banda", "Muscle-up en barra", "Muscle-up en anillas"],
+      "fuerza": ["Dominadas prono", "Fondos", "Straight bar dips"]
+    },
+    {
+      "id": "front-lever", "nombre": "Front lever", "metrica": "segundos", "objetivo": 10,
+      "primarios": ["upper-back", "abs"], "secundarios": ["back-deltoids", "lower-back", "biceps", "forearm"],
+      "progresiones": ["Tuck", "Advanced tuck", "One leg", "Straddle", "Full front lever"],
+      "fuerza": ["Front lever rows", "Dominadas", "Hollow body hold", "Ice cream makers"]
+    },
+    {
+      "id": "back-lever", "nombre": "Back lever", "metrica": "segundos", "objetivo": 10,
+      "primarios": ["chest", "front-deltoids", "biceps"], "secundarios": ["lower-back", "abs", "gluteal"],
+      "progresiones": ["German hang", "Tuck", "Advanced tuck", "Straddle", "Full back lever"],
+      "fuerza": ["Skin the cat", "Fondos", "Arch body hold"]
+    },
+    {
+      "id": "planche", "nombre": "Planche", "metrica": "segundos", "objetivo": 10,
+      "primarios": ["front-deltoids", "chest"], "secundarios": ["triceps", "abs", "biceps", "forearm"],
+      "progresiones": ["Planche lean", "Frog stand", "Tuck planche", "Advanced tuck", "Straddle", "Full planche"],
+      "fuerza": ["Pseudo planche push-up", "Fondos", "Planche lean"]
+    },
+    {
+      "id": "handstand", "nombre": "Handstand", "metrica": "segundos", "objetivo": 30,
+      "primarios": ["front-deltoids", "triceps"], "secundarios": ["trapezius", "abs", "forearm"],
+      "progresiones": ["Pike hold", "Handstand contra la pared", "Kick-up libre", "Handstand libre 10s", "Handstand libre 30s"],
+      "fuerza": ["Pike push-up", "Wall walks", "Shoulder taps contra la pared"]
+    },
+    {
+      "id": "hspu", "nombre": "Handstand push-up", "metrica": "reps", "objetivo": 5,
+      "primarios": ["front-deltoids", "triceps"], "secundarios": ["trapezius", "chest"],
+      "progresiones": ["Pike push-up", "Pike push-up elevado", "HSPU contra la pared", "HSPU libre"],
+      "fuerza": ["Pike push-up", "Fondos"]
+    },
+    {
+      "id": "human-flag", "nombre": "Human flag", "metrica": "segundos", "objetivo": 5,
+      "primarios": ["obliques", "upper-back", "front-deltoids"], "secundarios": ["abs", "forearm", "triceps"],
+      "progresiones": ["Vertical flag", "Tuck flag", "Straddle flag", "Full human flag"],
+      "fuerza": ["Side plank", "Windshield wipers", "Dominadas"]
+    },
+    {
+      "id": "pistol-squat", "nombre": "Pistol squat", "metrica": "reps", "objetivo": 10,
+      "primarios": ["quadriceps", "gluteal"], "secundarios": ["hamstring", "calves", "abs", "adductor"],
+      "progresiones": ["Sentadilla profunda", "Bulgarian split squat", "Pistol a caja", "Pistol con contrapeso", "Pistol squat"],
+      "fuerza": ["Sentadilla búlgara", "Step-ups"]
+    },
+    {
+      "id": "nordic-curl", "nombre": "Nordic curl", "metrica": "reps", "objetivo": 5,
+      "primarios": ["hamstring"], "secundarios": ["gluteal", "calves"],
+      "progresiones": ["Negativa con banda", "Negativa completa", "Nordic con ayuda de manos", "Nordic curl completo"],
+      "fuerza": ["Puente de glúteo a una pierna", "Slider leg curl"]
+    },
+    {
+      "id": "shrimp-squat", "nombre": "Shrimp squat", "metrica": "reps", "objetivo": 8,
+      "primarios": ["quadriceps", "gluteal"], "secundarios": ["hamstring", "calves"],
+      "progresiones": ["Split squat", "Shrimp asistida", "Shrimp a medio rango", "Shrimp completa"],
+      "fuerza": ["Sentadilla búlgara", "Sissy squat"]
+    },
+    {
+      "id": "calf-raise", "nombre": "Elevación de talón a una pierna", "metrica": "reps", "objetivo": 20,
+      "primarios": ["calves"], "secundarios": [],
+      "progresiones": ["Dos piernas", "Una pierna", "Una pierna con rango completo en escalón"],
+      "fuerza": ["Saltos a la comba"]
+    }
+  ],
+  "perfilInicial": {
+    "dragon-flag": { "nivel": "Dragon flag completo", "valor": 3 },
+    "dominadas-supinas": { "nivel": "Chin-up completa", "valor": 5 },
+    "dominadas-prono": { "nivel": "Pull-up completa", "valor": 4 },
+    "toes-to-bar": { "nivel": "Toes to bar", "valor": 5 },
+    "dominadas-anillas": { "nivel": "Dominada en anillas", "valor": 6 }
+  },
+  "calculoPorcentaje": "Por cada músculo: suma de pesos de skills desbloqueadas / suma de pesos de todas las skills que lo trabajan. Peso 1 si es primario, 0.5 si es secundario. Una skill cuenta como desbloqueada al llegar a su progresión final; las intermedias suman proporcionalmente (nivel alcanzado / total de niveles)."
+}
