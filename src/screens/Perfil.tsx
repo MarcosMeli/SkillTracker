@@ -4,7 +4,7 @@ import { IconChevron } from '../components/Icons'
 import { TEMAS, getTema } from '../lib/tema'
 import { csv, descargar as descargarArchivo, NOMBRE_ATAJO, sesiones, tcx, urlAtajo } from '../lib/salud'
 import { Card, Header, Screen, SectionTitle } from '../components/ui'
-import { exportar, guardarCuerpo, guardarRecordatorio, guardarTema, importar, pesoActual, registrarPeso, reiniciar, useEstado } from '../lib/store'
+import { exportar, guardarCuerpo, guardarEstilo, guardarRecordatorio, guardarTema, importar, pesoActual, registrarPeso, reiniciar, useEstado } from '../lib/store'
 import { COMPOSICIONES, fuerzaRelativa, imc, masaMagra } from '../lib/fuerza'
 import { icsRecordatorio } from '../lib/ics'
 import { cargaNivel, formatoKg, tonelajeSemanal } from '../lib/carga'
@@ -354,6 +354,32 @@ export default function Perfil({ nav }: { nav: Nav }) {
           Añadir al calendario del móvil
         </button>
         <span className="text-xs text-muted">Crea un evento semanal con aviso en tu calendario (iPhone, Android o Google Calendar), que te recuerda entrenar aunque la app esté cerrada.</span>
+      </Card>
+
+      <SectionTitle>Nombres de los ejercicios</SectionTitle>
+      <Card className="flex flex-col gap-3 p-3.5">
+        <div className="grid grid-cols-2 gap-2">
+          {(
+            [
+              ['calistenia', 'Calistenia', 'Flexiones, dominadas, fondos'],
+              ['crossfit', 'CrossFit', 'Push-ups, pull-ups, dips'],
+            ] as const
+          ).map(([id, nombre, ej]) => {
+            const on = (estado.estilo ?? 'calistenia') === id
+            return (
+              <button
+                key={id}
+                onClick={() => guardarEstilo(id)}
+                aria-pressed={on}
+                className={`flex flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left ${on ? 'bg-accent text-accent-ink' : 'bg-card-2'}`}
+              >
+                <span className="text-sm font-semibold">{nombre}</span>
+                <span className={`text-xs ${on ? '' : 'text-muted'}`}>{ej}</span>
+              </button>
+            )
+          })}
+        </div>
+        <span className="text-xs text-muted">Cambia cómo se llaman las skills y sus progresiones en toda la app. Tus registros no cambian.</span>
       </Card>
 
       <SectionTitle>Color de la app</SectionTitle>

@@ -1,5 +1,5 @@
 import { guiaDe } from '../data/guias'
-import { catalogo, GRUPOS, grupoDe } from './catalogo'
+import { catalogo, GRUPOS, grupoDe, movilidad } from './catalogo'
 import type { Estado, GrupoId, Skill } from './types'
 
 const PESO_PRIMARIO = 1
@@ -36,14 +36,14 @@ export function porcentajePorMusculo(estado: Estado): Record<string, number> {
 }
 
 /** % por grupo: mismo cálculo, agregando todos los músculos del grupo. */
-export function porcentajePorGrupo(estado: Estado): Record<GrupoId, number> {
+export function porcentajePorGrupo(estado: Estado, skills: Skill[] = catalogo.skills): Record<GrupoId, number> {
   const num = {} as Record<GrupoId, number>
   const den = {} as Record<GrupoId, number>
   for (const g of GRUPOS) {
     num[g.id] = 0
     den[g.id] = 0
   }
-  for (const s of catalogo.skills) {
+  for (const s of skills) {
     const a = avanceSkill(s, estado)
     for (const [m, p] of pesos(s)) {
       const g = grupoDe(m)
@@ -124,4 +124,22 @@ export function listoParaAvanzar(skill: Skill, estado: Estado): boolean {
   if (!m || m.nivel >= skill.progresiones.length - 1) return false
   const g = guiaDe(skill.id, m.nivel)
   return !!g && mejorEnNivel(skill.id, m.nivel, estado) >= g.meta
+}
+
+/** % de movilidad: media del avance en las skills de movilidad. */
+export function porcentajeMovilidad(estado: Estado): number {
+  const ms = movilidad
+  return Math.round((100 * ms.reduce((a, s) => a + avanceSkill(s, estado), 0)) / ms.length)
+}
+
+/** % de movilidad por zona (cadera, hombros…). */
+export function movilidadPorZona(estado: Estado): Record<string, number> {
+  const num: Record<string, number> = {}
+  const den: Record<string, number> = {}
+  for (const s of movilidad)
+    for (const z of s.zonas ?? []) {
+      num[z] = (num[z] ?? 0) + avanceSkill(s, estado)
+      den[z] = (den[z] ?? 0) + 1
+    }
+  return Object.fromEntries(Object.keys(den).map((z) => [z, Math.round((100 * num[z]) / den[z])]))
 }

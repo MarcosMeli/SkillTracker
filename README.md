@@ -40,6 +40,8 @@ PWA para trackear las skills de calistenia que vas desbloqueando, sus progresion
 - **Enseñar una skill**: ficha con los pasos, cómo se hace cada uno y cuándo avanzar, para mandar a un amigo por enlace (la ve sin cuenta) o como texto.
 - **Lesiones**: historial por zona (hombro, codo, muñeca, espalda baja, rodilla). Mientras dura, la rutina quita lo que hay que evitar y baja el resto a una progresión que cargue menos la zona, con alternativas y ejercicios de mantenimiento. Propone registrarla si anotas molestias 3+ días en dos semanas.
 - **Cámara sin conexión**: el detector de pose (≈ 21 MB) se precarga al instalar la app; los vídeos de referencia siguen necesitando internet.
+- **Movilidad** (Entrenar › Movilidad): 8 skills con progresiones (pike, pancake, spagat frontal y lateral, puente, extensión de hombro, sentadilla profunda, muñecas) y su propio % por zona, también como vista del diagrama en Progreso. Tests de rango de movimiento con gráfica de evolución; el ángulo de pike, la apertura de hombros en el puente y la del spagat se pueden medir con la cámara. Rutinas guiadas de 5, 10 y 20 min con temporizador, voz y pitidos. 5 min diarios suman a la racha y tienen sus logros. Las skills de fuerza avisan de la movilidad que piden (handstand → hombros y muñecas, L-sit → pike…) y la rutina del día termina con un enfriamiento según lo entrenado.
+- **Nombres calistenia o CrossFit** (Perfil): flexiones, dominadas, fondos… o push-ups, pull-ups, dips.
 - **Prueba de notificaciones** (temporal, en Perfil): pide permiso si hace falta y manda una notificación local al minuto.
 - **Perfil**: sincronización opcional con Supabase (enlace mágico por email), exportar/importar JSON, volver al perfil inicial.
 

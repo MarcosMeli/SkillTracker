@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { catalogo, getSkill } from './catalogo'
+import { catalogo, getSkill, progresionesOriginales } from './catalogo'
 import type { Cuerpo, Deload, Estado, Lesion, NotaSesion, Recordatorio, Registro } from './types'
 
 const KEY = 'skilltracker:v1'
@@ -21,7 +21,7 @@ export function estadoInicial(): Estado {
   for (const [id, p] of Object.entries(catalogo.perfilInicial)) {
     const s = getSkill(id)
     if (!s) continue
-    const nivel = Math.max(0, s.progresiones.indexOf(p.nivel))
+    const nivel = Math.max(0, progresionesOriginales(id).indexOf(p.nivel))
     marcas[id] = { nivel, valor: p.valor, fecha }
     historial.push({ id: uid(), skillId: id, nivel, valor: p.valor, fecha })
   }
@@ -235,4 +235,31 @@ export function borrarLesion(id: string) {
     borrados: { ...(estado.borrados ?? {}), ['l:' + id]: fecha },
     actualizado: fecha,
   })
+}
+
+/** Guarda una medición de un test de rango de movimiento. */
+export function registrarRom(test: string, valor: number, camara = false) {
+  const fecha = ahora()
+  setEstado({ ...estado, rom: [{ id: uid(), test, valor, fecha, ...(camara ? { camara } : {}) }, ...(estado.rom ?? [])], actualizado: fecha })
+}
+
+export function borrarRom(id: string) {
+  const fecha = ahora()
+  setEstado({ ...estado, rom: (estado.rom ?? []).filter((r) => r.id !== id), borrados: { ...(estado.borrados ?? {}), ['rom:' + id]: fecha }, actualizado: fecha })
+}
+
+/** Suma minutos de movilidad guiada al día de hoy (cuenta para la racha). */
+export function registrarMovilidad(minutos: number, rutina: string) {
+  const fecha = ahora()
+  const dia = diaDe(fecha)
+  const prev = estado.movilidad?.[dia]
+  setEstado({
+    ...estado,
+    movilidad: { ...(estado.movilidad ?? {}), [dia]: { minutos: (prev?.minutos ?? 0) + minutos, rutinas: [...(prev?.rutinas ?? []), rutina], fecha } },
+    actualizado: fecha,
+  })
+}
+
+export function guardarEstilo(estilo: 'calistenia' | 'crossfit') {
+  setEstado({ ...estado, estilo, actualizado: ahora() })
 }

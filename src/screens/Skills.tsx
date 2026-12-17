@@ -4,16 +4,16 @@ import { IconCheck, IconChevron } from '../components/Icons'
 import { Bar } from '../components/Ring'
 import { Header, Screen, Segmented } from '../components/ui'
 import Arbol from '../components/Arbol'
-import { catalogo, GRUPOS, gruposDeSkill } from '../lib/catalogo'
+import { catalogo, esMovilidad, GRUPOS, gruposDeSkill, movilidad } from '../lib/catalogo'
 import { avanceSkill, listoParaAvanzar } from '../lib/progreso'
 import { useEstado } from '../lib/store'
 import type { GrupoId } from '../lib/types'
 
 export default function Skills({ nav }: { nav: Nav }) {
   const estado = useEstado()
-  const [filtro, setFiltro] = useState<GrupoId | 'todas'>('todas')
+  const [filtro, setFiltro] = useState<GrupoId | 'todas' | 'movilidad'>('todas')
   const [vista, setVista] = useState<'lista' | 'arbol'>('lista')
-  const lista = catalogo.skills.filter((s) => filtro === 'todas' || s.primarios.some((m) => catalogo.musculos[filtro].includes(m)))
+  const lista = filtro === 'movilidad' ? movilidad : catalogo.skills.filter((s) => filtro === 'todas' || s.primarios.some((m) => catalogo.musculos[filtro].includes(m)))
   const desbloqueadas = catalogo.skills.filter((s) => avanceSkill(s, estado) >= 1).length
 
   return (
@@ -32,7 +32,7 @@ export default function Skills({ nav }: { nav: Nav }) {
       ) : (
       <>
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
-        {[{ id: 'todas' as const, nombre: 'Todas' }, ...GRUPOS].map((g) => (
+        {[{ id: 'todas' as const, nombre: 'Todas' }, ...GRUPOS, { id: 'movilidad' as const, nombre: 'Movilidad' }].map((g) => (
           <button
             key={g.id}
             onClick={() => setFiltro(g.id)}
@@ -66,7 +66,7 @@ export default function Skills({ nav }: { nav: Nav }) {
                 </span>
               </div>
               <span className="text-xs text-muted">
-                {gruposDeSkill(s).map((g) => GRUPOS.find((x) => x.id === g)!.nombre).join(' · ')}
+                {esMovilidad(s) ? 'Movilidad' : gruposDeSkill(s).map((g) => GRUPOS.find((x) => x.id === g)!.nombre).join(' · ')}
               </span>
             </button>
           )

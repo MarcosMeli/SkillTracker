@@ -15,6 +15,8 @@ export function diasEntrenados(e: Estado): Set<string> {
   const s = new Set<string>()
   for (const r of e.historial) s.add(diaDe(r.fecha))
   for (const d of Object.keys(e.notas ?? {})) s.add(d)
+  // la movilidad guiada (5+ min) también cuenta para la racha
+  for (const [d, m] of Object.entries(e.movilidad ?? {})) if (m.minutos >= 5) s.add(d)
   return s
 }
 
@@ -143,7 +145,7 @@ export function volumenSemanal(e: Estado, hoy = new Date()): Record<GrupoId, num
   for (const r of e.historial) {
     if (new Date(r.fecha) < desde) continue
     const s = getSkill(r.skillId)
-    if (!s) continue
+    if (!s || s.tipo === 'movilidad') continue
     const peso: Partial<Record<GrupoId, number>> = {}
     for (const m of s.secundarios) {
       const g = grupoDe(m)

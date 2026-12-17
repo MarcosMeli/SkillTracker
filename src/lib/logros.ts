@@ -1,5 +1,5 @@
-import { catalogo, GRUPOS } from './catalogo'
-import { avanceSkill, porcentajePorGrupo, porcentajeTotal } from './progreso'
+import { catalogo, getSkill, GRUPOS } from './catalogo'
+import { avanceSkill, porcentajeMovilidad, porcentajePorGrupo, porcentajeTotal } from './progreso'
 import { rachaDias, rachaSemanas } from './sesiones'
 import type { Estado } from './types'
 
@@ -33,6 +33,7 @@ const hito = (id: string, titulo: string, detalle: string, s: string, progreso: 
   id, titulo, detalle, sigla: s, tipo: 'hito', progreso, skillId,
 })
 const ratio = (v: number, meta: number) => Math.min(1, v / meta)
+const avanceMov = (e: Estado, id: string) => avanceSkill(getSkill(id)!, e)
 
 export const LOGROS: Logro[] = [
   // Un badge por skill completa
@@ -67,6 +68,33 @@ export const LOGROS: Logro[] = [
     ),
   ),
 ]
+
+/** Días seguidos con 5+ min de movilidad guiada (cuenta si el último fue hoy o ayer). */
+export function rachaMovilidad(e: Estado, hoy = new Date()): number {
+  const dias = new Set(Object.entries(e.movilidad ?? {}).filter(([, m]) => m.minutos >= 5).map(([d]) => d))
+  const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const d = new Date(hoy)
+  if (!dias.has(key(d))) d.setDate(d.getDate() - 1)
+  let n = 0
+  while (dias.has(key(d))) {
+    n++
+    d.setDate(d.getDate() - 1)
+  }
+  return n
+}
+const sesionesMov = (e: Estado) => Object.values(e.movilidad ?? {}).filter((m) => m.minutos >= 5).length
+const minutosMov = (e: Estado) => Object.values(e.movilidad ?? {}).reduce((a, m) => a + m.minutos, 0)
+
+LOGROS.push(
+  hito('mov-1', 'Primera movilidad', 'Completa una rutina de movilidad guiada', 'M1', (e) => ratio(sesionesMov(e), 1)),
+  hito('mov-racha-7', 'Movilidad 7 días', '7 días seguidos con 5+ min de movilidad', 'M7', (e) => ratio(rachaMovilidad(e), 7)),
+  hito('mov-30', '30 sesiones de movilidad', '30 días con 5+ min de movilidad', 'M30', (e) => ratio(sesionesMov(e), 30)),
+  hito('mov-300min', '300 minutos', 'Suma 300 minutos de movilidad guiada', '300', (e) => ratio(minutosMov(e), 300)),
+  hito('mov-50', 'Movilidad al 50 %', 'Llega al 50 % de movilidad', 'M½', (e) => ratio(porcentajeMovilidad(e), 50)),
+  hito('mov-100', 'Movilidad completa', 'Completa todas las skills de movilidad', 'MOV', (e) => ratio(porcentajeMovilidad(e), 100)),
+  hito('spagat', 'Spagat', 'Spagat frontal o lateral completo', 'SP', (e) => Math.max(avanceMov(e, 'spagat-frontal'), avanceMov(e, 'spagat-lateral')), 'spagat-frontal'),
+  hito('puente-completo', 'Puente completo', 'Puente con piernas estiradas', 'PU', (e) => avanceMov(e, 'puente'), 'puente'),
+)
 
 export function logrosConseguidos(e: Estado): string[] {
   return LOGROS.filter((l) => l.progreso(e) >= 1).map((l) => l.id)

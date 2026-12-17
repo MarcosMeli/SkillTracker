@@ -4,8 +4,8 @@ import Body from '../components/Body'
 import { IconChevron, IconTrash } from '../components/Icons'
 import Ring, { Bar } from '../components/Ring'
 import { Card, Header, SectionTitle, Screen, Segmented, fechaCorta } from '../components/ui'
-import { catalogo, getSkill, GRUPOS, grupoDe, metricaNivel, MUSCULO_NOMBRE, unidad } from '../lib/catalogo'
-import { avanceSkill, listoParaAvanzar, porcentajePorGrupo, porcentajePorMusculo, porcentajeTotal, siguienteObjetivo } from '../lib/progreso'
+import { catalogo, getSkill, GRUPOS, grupoDe, metricaNivel, MUSCULO_NOMBRE, unidad, movilidad } from '../lib/catalogo'
+import { avanceSkill, listoParaAvanzar, porcentajeMovilidad, porcentajePorGrupo, porcentajePorMusculo, porcentajeTotal, siguienteObjetivo } from '../lib/progreso'
 import { borrarRegistro, diaDe, useEstado } from '../lib/store'
 import { avisoSobrecarga, rachaDias, rachaSemanas, resumenSemanal, SERIES_OBJETIVO, seriesAPct, volumenSemanal, ZONAS } from '../lib/sesiones'
 import { compartirImagen, imagenProgreso } from '../lib/compartir'
@@ -77,7 +77,10 @@ function Cuerpo({ nav }: { nav: Nav }) {
     }
   }
   const toggle = (g: GrupoId) => setSel((s) => (s === g ? null : g))
-  const [vista, setVista] = useState<'progreso' | 'semana'>('progreso')
+  const [vista, setVista] = useState<'progreso' | 'semana' | 'movilidad'>('progreso')
+  const mov = vista === 'movilidad'
+  const pgMov = useMemo(() => porcentajePorGrupo(estado, movilidad), [estado])
+  const pctMov = useMemo(() => porcentajeMovilidad(estado), [estado])
   const vol = useMemo(() => volumenSemanal(estado), [estado])
   const semana = vista === 'semana'
   const totalSeries = useMemo(() => estado.historial.filter((r) => Date.now() - new Date(r.fecha).getTime() < 7 * 86400000).length, [estado])
@@ -97,7 +100,8 @@ function Cuerpo({ nav }: { nav: Nav }) {
         {(
           [
             ['progreso', 'Desbloqueado'],
-            ['semana', 'Volumen esta semana'],
+            ['semana', 'Volumen'],
+            ['movilidad', 'Movilidad'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -113,7 +117,7 @@ function Cuerpo({ nav }: { nav: Nav }) {
       </div>
       <Card className="flex items-center gap-2 rounded-[20px] p-3.5">
         <div ref={bodyRef}>
-          <Body pct={semana ? pctSemana : pg} width={170} seleccionado={sel} onSelect={toggle} />
+          <Body pct={semana ? pctSemana : mov ? pgMov : pg} width={170} seleccionado={sel} onSelect={toggle} />
         </div>
         {semana ? (
           <div className="flex flex-1 flex-col items-center gap-1.5 text-center">
@@ -127,15 +131,15 @@ function Cuerpo({ nav }: { nav: Nav }) {
           </div>
         ) : (
         <div className="flex flex-1 flex-col items-center gap-2.5">
-          <Ring pct={total} />
+          <Ring pct={mov ? pctMov : total} />
           <span className="text-center text-[13px] text-muted">
-            del cuerpo
+            {mov ? 'de movilidad' : 'del cuerpo'}
             <br />
-            desbloqueado
+            {mov ? 'conseguida' : 'desbloqueado'}
           </span>
-          <button onClick={compartir} disabled={compartiendo} className="h-8 rounded-full bg-card-2 px-3 text-xs font-semibold text-fg disabled:opacity-50">
+          {!mov && <button onClick={compartir} disabled={compartiendo} className="h-8 rounded-full bg-card-2 px-3 text-xs font-semibold text-fg disabled:opacity-50">
             {compartiendo ? 'Generando…' : 'Compartir'}
-          </button>
+          </button>}
         </div>
         )}
       </Card>
@@ -157,7 +161,7 @@ function Cuerpo({ nav }: { nav: Nav }) {
                 </span>
               </span>
             ) : (
-              <span className="text-lg font-bold">{pg[g.id]}%</span>
+              <span className="text-lg font-bold">{(mov ? pgMov : pg)[g.id]}%</span>
             )}
           </button>
         ))}
