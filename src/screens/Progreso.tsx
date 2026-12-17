@@ -18,8 +18,15 @@ import type { GrupoId } from '../lib/types'
 
 type Seg = 'cuerpo' | 'skills' | 'historial' | 'logros'
 
+// recuerda la pestaña al volver de una skill (p. ej. desde Logros)
+let segGuardado: Seg = 'cuerpo'
+
 export default function Progreso({ nav }: { nav: Nav }) {
-  const [seg, setSeg] = useState<Seg>('cuerpo')
+  const [seg, setSegState] = useState<Seg>(segGuardado)
+  const setSeg = (s: Seg) => {
+    segGuardado = s
+    setSegState(s)
+  }
   return (
     <Screen>
       <Header
@@ -43,7 +50,7 @@ export default function Progreso({ nav }: { nav: Nav }) {
       {seg === 'cuerpo' && <Cuerpo nav={nav} />}
       {seg === 'skills' && <MisSkills nav={nav} />}
       {seg === 'historial' && <Historial nav={nav} />}
-      {seg === 'logros' && <Logros />}
+      {seg === 'logros' && <Logros nav={nav} />}
     </Screen>
   )
 }
@@ -366,7 +373,7 @@ function Historial({ nav }: { nav: Nav }) {
   )
 }
 
-function Logros() {
+function Logros({ nav }: { nav: Nav }) {
   const estado = useEstado()
   const r = useMemo(() => resumenSemanal(estado), [estado])
   const conseguidos = estado.logros ?? {}
@@ -378,12 +385,17 @@ function Logros() {
       {lista.map((l) => {
         const ok = !!conseguidos[l.id]
         const p = l.progreso(estado)
+        const Tag = l.skillId ? 'button' : 'div'
         return (
-          <div key={l.id} className={`flex flex-col items-center gap-1 rounded-2xl p-2.5 text-center ${ok ? 'bg-black ring-1 ring-[#D4AF37]/40' : 'bg-card'}`}>
+          <Tag
+            key={l.id}
+            {...(l.skillId ? { onClick: () => nav.abrirSkill(l.skillId!), 'aria-label': `${l.titulo}: ver skill` } : {})}
+            className={`flex flex-col items-center gap-1 rounded-2xl p-2.5 text-center ${l.skillId ? 'active:scale-[0.97] transition-transform' : ''} ${ok ? 'bg-black ring-1 ring-[#D4AF37]/40' : 'bg-card'}`}
+          >
             <Badge sigla={l.sigla} conseguido={ok} progreso={p} />
             <span className={`text-[12px] leading-tight font-semibold ${ok ? 'text-[#E8C766]' : 'text-muted'}`}>{l.titulo}</span>
             <span className="text-[10px] leading-tight text-muted">{ok ? new Date(conseguidos[l.id]).toLocaleDateString('es', { day: 'numeric', month: 'short' }) : `${Math.round(p * 100)}%`}</span>
-          </div>
+          </Tag>
         )
       })}
     </div>

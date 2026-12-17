@@ -135,7 +135,7 @@ export default function App() {
       {hold && <HoldTimer skillId={hold.skillId} nivel={hold.nivel} inicialCamara={hold.camara} onClose={() => setHold(null)} />}
       {reps && <RepCounter skillId={reps.skillId} nivel={reps.nivel} onClose={() => setReps(null)} />}
       {video && <VideoComparar skillId={video.skillId} nivel={video.nivel} onClose={() => setVideo(null)} />}
-      <LogroToast />
+      <LogroToast onAbrirSkill={nav.abrirSkill} />
     </div>
   )
 }
