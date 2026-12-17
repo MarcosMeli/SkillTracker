@@ -3,6 +3,7 @@ import { onTrasSync, supabase, usuarioId } from './sync'
 import { porcentajePorGrupo, porcentajeTotal } from './progreso'
 import { rachaDias, rachaSemanas, resumenSemanal } from './sesiones'
 import { logrosConseguidos } from './logros'
+import { tonelajeSemanal } from './carga'
 import type { Estado, GrupoId } from './types'
 
 /** Lo que ven tus amigos de ti (nada más: ni notas, ni peso, ni email). */
@@ -13,7 +14,8 @@ export interface Resumen {
   racha: number
   semanas: number
   logros: number
-  semana: { dias: number; registros: number }
+  /** registros = series de los últimos 7 días; kg = kg movidos (si hay peso guardado) */
+  semana: { dias: number; registros: number; kg?: number }
   recientes: { skillId: string; nivel: number; valor: number; fecha: string }[]
   actualizado: string
 }
@@ -50,7 +52,7 @@ export function resumenDe(e: Estado): Resumen {
     racha: rachaDias(e),
     semanas: rachaSemanas(e),
     logros: logrosConseguidos(e).length,
-    semana: { dias: sem.dias, registros: sem.registros },
+    semana: { dias: sem.dias, registros: sem.registros, kg: tonelajeSemanal(e) || undefined },
     recientes: e.historial.slice(0, 8).map((r) => ({ skillId: r.skillId, nivel: r.nivel, valor: r.valor, fecha: r.fecha })),
     actualizado: e.actualizado,
   }
@@ -158,4 +160,51 @@ export function avanceReto(r: Pick<Reto, 'nivel' | 'meta'>, marca?: { nivel: num
   if (marca.nivel > r.nivel) return 1
   if (marca.nivel < r.nivel) return 0
   return Math.min(1, marca.valor / r.meta)
+}
+
+export type CriterioRanking = 'skill' | 'racha' | 'volumen' | 'total'
+
+export interface FilaRanking {
+  id: string
+  nombre: string
+  yo: boolean
+  /** valor para ordenar (mayor = mejor) */
+  orden: number[]
+  /** texto principal y secundario */
+  valor: string
+  detalle?: string
+}
+
+/** Clasificación entre tus amigos y tú por skill, racha, volumen semanal o % total. */
+export function ranking(yo: { id: string; resumen: Resumen }, amigos: Perfil[], criterio: CriterioRanking, skillId?: string): FilaRanking[] {
+  const gente = [{ id: yo.id, nombre: 'Tú', yo: true, r: yo.resumen }, ...amigos.map((a) => ({ id: a.user_id, nombre: a.nombre, yo: false, r: a.resumen }))]
+  const filas: FilaRanking[] = []
+  for (const p of gente) {
+    const r = p.r ?? ({} as Resumen)
+    if (criterio === 'skill') {
+      const m = skillId ? r.marcas?.[skillId] : undefined
+      if (!m) continue
+      filas.push({ id: p.id, nombre: p.nombre, yo: p.yo, orden: [m.nivel, m.valor], valor: '', detalle: '' })
+      // el texto lo pone la pantalla (necesita el catálogo)
+    } else if (criterio === 'racha') {
+      filas.push({ id: p.id, nombre: p.nombre, yo: p.yo, orden: [r.racha ?? 0, r.semanas ?? 0], valor: `${r.racha ?? 0} d`, detalle: `${r.semanas ?? 0} semanas seguidas` })
+    } else if (criterio === 'volumen') {
+      const kg = r.semana?.kg
+      filas.push({
+        id: p.id,
+        nombre: p.nombre,
+        yo: p.yo,
+        orden: [r.semana?.registros ?? 0, kg ?? 0],
+        valor: `${r.semana?.registros ?? 0} series`,
+        detalle: `${r.semana?.dias ?? 0} días${kg ? ` · ${kg.toLocaleString('es')} kg` : ''}`,
+      })
+    } else {
+      filas.push({ id: p.id, nombre: p.nombre, yo: p.yo, orden: [r.total ?? 0], valor: `${r.total ?? 0}%`, detalle: `${r.logros ?? 0} logros` })
+    }
+  }
+  const cmp = (a: number[], b: number[]) => {
+    for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (b[i] ?? 0) - (a[i] ?? 0)
+    return 0
+  }
+  return filas.sort((a, b) => cmp(a.orden, b.orden) || (a.yo ? -1 : b.yo ? 1 : 0))
 }

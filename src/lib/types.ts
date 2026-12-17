@@ -93,4 +93,6 @@ export interface Estado {
   /** id del tema de color (ver lib/tema.ts) */
   tema?: string
   cuerpo?: Cuerpo
+  /** fecha en que se hizo (o se saltó) el test inicial */
+  onboarding?: string
 }

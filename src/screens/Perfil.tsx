@@ -7,6 +7,8 @@ import { Card, Header, Screen, SectionTitle } from '../components/ui'
 import { exportar, guardarCuerpo, guardarRecordatorio, guardarTema, importar, pesoActual, registrarPeso, reiniciar, useEstado } from '../lib/store'
 import { COMPOSICIONES, fuerzaRelativa, imc, masaMagra } from '../lib/fuerza'
 import { icsRecordatorio } from '../lib/ics'
+import { cargaNivel, formatoKg, tonelajeSemanal } from '../lib/carga'
+import { catalogo } from '../lib/catalogo'
 import { cerrarSesion, enviarMagicLink, useSync } from '../lib/sync'
 
 export default function Perfil({ nav }: { nav: Nav }) {
@@ -206,7 +208,47 @@ export default function Perfil({ nav }: { nav: Nav }) {
             )}
           </span>
         )}
-        <span className="text-[11px] text-muted">Con tu peso, altura y tipo de cuerpo estimaremos cuántos kg mueves en cada ejercicio (próximamente).</span>
+      </Card>
+
+      <SectionTitle>Cuántos kg mueves</SectionTitle>
+      <Card className="flex flex-col gap-2 p-3.5">
+        {kgActual ? (
+          <>
+            <div className="flex items-baseline justify-between">
+              <span className="text-sm text-muted">Últimos 7 días</span>
+              <span className="text-lg font-bold text-accent-soft">{formatoKg(tonelajeSemanal(estado))}</span>
+            </div>
+            <div className="flex flex-col">
+              {catalogo.skills
+                .filter((s) => estado.marcas[s.id])
+                .map((s) => {
+                  const n = estado.marcas[s.id].nivel
+                  const c = cargaNivel(estado, s.id, n)
+                  if (!c) return null
+                  return (
+                    <div key={s.id} className="flex items-center justify-between gap-2 border-t border-card-2 py-2 text-sm">
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate">{s.progresiones[n]}</span>
+                        <span className="text-xs text-muted">
+                          {s.nombre.replace(/\s*\(.*\)/, '')} · {Math.round(c.fraccion * 100)} % de tu peso
+                          {c.palanca ? ` · palanca ≈ ${c.palanca.equivKg} kg` : ''}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-right font-semibold">
+                        {c.kg} kg<span className="block text-[11px] font-normal text-muted">{c.verbo === 'mueves' ? 'por rep' : 'sostenidos'}</span>
+                      </span>
+                    </div>
+                  )
+                })}
+            </div>
+            <span className="text-[11px] text-muted">
+              Estimación: peso × fracción del cuerpo que cargas en cada ejercicio (estudios de flexiones de Ebben et al. 2011 y tablas de segmentos corporales). El tipo de cuerpo
+              ajusta cuánto pesan tus piernas y la masa magra; la altura, la palanca de levers, plancha y bandera.
+            </span>
+          </>
+        ) : (
+          <span className="text-xs text-muted">Guarda tu peso abajo para ver cuántos kg mueves en cada ejercicio (una flexión ≈ 64 % de tu peso, una dominada ≈ 95 %).</span>
+        )}
       </Card>
 
       <SectionTitle>Peso corporal y fuerza relativa</SectionTitle>
@@ -372,6 +414,9 @@ export default function Perfil({ nav }: { nav: Nav }) {
           Importar copia
           <input type="file" accept="application/json" className="hidden" onChange={(e) => subir(e.target.files?.[0])} />
         </label>
+        <button onClick={nav.onboarding} className="border-b border-card-2 px-3.5 py-3 text-left text-sm">
+          Repetir el test inicial
+        </button>
         <button
           onClick={() => confirm('Esto borra tus marcas y vuelve al perfil inicial. ¿Seguro?') && reiniciar()}
           className="px-3.5 py-3 text-left text-sm text-red-400"

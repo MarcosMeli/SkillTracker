@@ -28,6 +28,62 @@ export function estadoInicial(): Estado {
   return { version: 1, marcas, historial, actualizado: fecha }
 }
 
+/** true si este dispositivo no tenía datos guardados al abrir la app (primera vez). */
+const primeraVez = (() => {
+  try {
+    return !localStorage.getItem(KEY)
+  } catch {
+    return false
+  }
+})()
+
+/** Estado vacío para quien empieza de cero (el test inicial lo rellena). */
+export function estadoVacio(): Estado {
+  return { version: 1, marcas: {}, historial: [], actualizado: ahora() }
+}
+
+/** Mostrar el test inicial: primera vez en el dispositivo y sin datos (tampoco llegados por sincronización). */
+export function necesitaOnboarding(e: Estado): boolean {
+  return primeraVez && !e.onboarding && e.historial.length === 0 && Object.keys(e.marcas).length === 0
+}
+
+export interface ResultadoTest {
+  kg?: number
+  alturaCm?: number
+  composicion?: Cuerpo['composicion']
+  /** skillId -> nivel dominado y mejor marca en ese nivel (0 = sin dato) */
+  marcas: Record<string, { nivel: number; valor: number }>
+}
+
+/** Guarda el test inicial: desbloquea las progresiones que ya dominas y registra tus marcas como test. */
+export function completarOnboarding(t: ResultadoTest) {
+  const fecha = ahora()
+  const marcas: Estado['marcas'] = {}
+  const historial: Registro[] = []
+  for (const [id, m] of Object.entries(t.marcas)) {
+    if (!getSkill(id) || m.nivel < 0) continue
+    marcas[id] = { nivel: m.nivel, valor: m.valor, fecha }
+    if (m.valor > 0) historial.push({ id: uid(), skillId: id, nivel: m.nivel, valor: m.valor, fecha, test: true })
+  }
+  const base = estado.historial.length || Object.keys(estado.marcas).length ? estado : estadoVacio()
+  const cuerpo: Cuerpo | undefined = t.alturaCm || t.composicion ? { alturaCm: t.alturaCm, composicion: t.composicion, fecha } : base.cuerpo
+  setEstado({
+    ...base,
+    marcas: { ...base.marcas, ...marcas },
+    historial: [...historial, ...base.historial],
+    pesos: t.kg ? [...(base.pesos ?? []), { fecha, kg: t.kg }] : base.pesos,
+    cuerpo,
+    onboarding: fecha,
+    actualizado: fecha,
+  })
+}
+
+/** Marca el test inicial como saltado (empiezas con todo bloqueado). */
+export function saltarOnboarding() {
+  const fecha = ahora()
+  setEstado({ ...estado, onboarding: fecha, actualizado: fecha })
+}
+
 function cargar(): Estado {
   try {
     const raw = localStorage.getItem(KEY)
@@ -38,7 +94,8 @@ function cargar(): Estado {
   } catch {
     /* estado corrupto: se reinicia */
   }
-  return estadoInicial()
+  // primera vez en este dispositivo: vacío, para hacer el test inicial
+  return estadoVacio()
 }
 
 let estado: Estado = cargar()

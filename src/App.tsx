@@ -7,7 +7,9 @@ import Registrar from './screens/Registrar'
 import Rutina from './screens/Rutina'
 import LogroToast from './components/LogroToast'
 import HoldTimer from './components/HoldTimer'
-import { getEstado } from './lib/store'
+import RepCounter from './components/RepCounter'
+import Onboarding from './screens/Onboarding'
+import { getEstado, necesitaOnboarding, useEstado } from './lib/store'
 import { metricaNivel, getSkill } from './lib/catalogo'
 import Perfil from './screens/Perfil'
 import Amigos from './screens/Amigos'
@@ -22,8 +24,12 @@ export interface Nav {
   irA: (t: Tab) => void
   /** cronómetro de holds; con camara=true abre directamente la detección de postura */
   hold: (skillId: string, nivel: number, camara?: boolean) => void
+  /** contador de repeticiones con la cámara */
+  reps: (skillId: string, nivel: number) => void
   comparar: (skillId?: string, nivel?: number) => void
   amigos: () => void
+  /** repetir el test inicial */
+  onboarding: () => void
 }
 
 // Accesos rápidos (atajos del icono de la app): ?accion=registrar | hold, ?tab=rutina
@@ -49,6 +55,10 @@ export default function App() {
   const [hold, setHold] = useState<{ skillId: string; nivel: number; camara?: boolean } | null>(accion === 'hold' ? holdReciente : null)
   const [video, setVideo] = useState<{ skillId?: string; nivel?: number } | null>(null)
   const [amigos, setAmigos] = useState(false)
+  const [reps, setReps] = useState<{ skillId: string; nivel: number } | null>(null)
+  const estado = useEstado()
+  // 'auto': primera vez en el dispositivo; 'manual': repetir el test desde Perfil
+  const [onboarding, setOnboarding] = useState<'auto' | 'manual' | null>(() => (necesitaOnboarding(getEstado()) ? 'auto' : null))
   useTema()
 
   const mainRef = useRef<HTMLElement>(null)
@@ -65,12 +75,29 @@ export default function App() {
       setTab(t)
     },
     hold: (id, nivel, camara) => setHold({ skillId: id, nivel, camara }),
+    reps: (id, nivel) => setReps({ skillId: id, nivel }),
     comparar: (id, nivel) => setVideo({ skillId: id, nivel }),
+    onboarding: () => setOnboarding('manual'),
     amigos: () => {
       setSkillId(null)
       setAmigos(true)
     },
   }
+
+  // si llega un perfil por sincronización mientras está abierto el test, se cierra solo
+  const mostrarOnboarding = onboarding === 'manual' || (onboarding === 'auto' && necesitaOnboarding(estado))
+  if (mostrarOnboarding)
+    return (
+      <div className="mx-auto flex h-full max-w-[520px] flex-col">
+        <Onboarding
+          repetir={onboarding === 'manual'}
+          onFin={(destino) => {
+            setOnboarding(null)
+            if (destino) setTab(destino)
+          }}
+        />
+      </div>
+    )
 
   return (
     <div className="mx-auto flex h-full max-w-[520px] flex-col">
@@ -106,6 +133,7 @@ export default function App() {
 
       {sheet && <Registrar inicial={sheet} onClose={() => setSheet(null)} />}
       {hold && <HoldTimer skillId={hold.skillId} nivel={hold.nivel} inicialCamara={hold.camara} onClose={() => setHold(null)} />}
+      {reps && <RepCounter skillId={reps.skillId} nivel={reps.nivel} onClose={() => setReps(null)} />}
       {video && <VideoComparar skillId={video.skillId} nivel={video.nivel} onClose={() => setVideo(null)} />}
       <LogroToast />
     </div>
