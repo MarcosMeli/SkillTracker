@@ -14,13 +14,15 @@ import Fuerza from './Fuerza'
 import HoldTimer from '../components/HoldTimer'
 import { calentamientoPara } from '../data/calentamiento'
 import { lesionesActivas, REHAB } from '../lib/lesiones'
+import Tendones from './Tendones'
+import { TarjetaGtg } from '../components/Gtg'
 import Movilidad, { TarjetaMovilidadDiaria } from './Movilidad'
 import RutinaGuiada from '../components/RutinaGuiada'
-import { ENFRIAMIENTO, type PasoRutina, type RutinaMov } from '../data/movilidad'
+import { COMO_EJ, ENFRIAMIENTO, type PasoRutina, type RutinaMov } from '../data/movilidad'
 import { gruposDeSkill } from '../lib/catalogo'
 import type { Skill } from '../lib/types'
 
-type Seg = 'hoy' | 'fuerza' | 'movilidad'
+type Seg = 'hoy' | 'fuerza' | 'movilidad' | 'tendones'
 
 export default function Rutina({ nav }: { nav: Nav }) {
   const [seg, setSeg] = useState<Seg>('hoy')
@@ -29,14 +31,15 @@ export default function Rutina({ nav }: { nav: Nav }) {
       <Header titulo="Entrenar" />
       <Segmented
         opciones={[
-          { id: 'hoy', label: 'Rutina de hoy' },
+          { id: 'hoy', label: 'Hoy' },
           { id: 'fuerza', label: 'Fuerza' },
           { id: 'movilidad', label: 'Movilidad' },
+          { id: 'tendones', label: 'Tendones' },
         ]}
         valor={seg}
         onChange={setSeg}
       />
-      {seg === 'hoy' ? <Hoy nav={nav} /> : seg === 'fuerza' ? <Fuerza nav={nav} embebido /> : <Movilidad nav={nav} />}
+      {seg === 'hoy' ? <Hoy nav={nav} /> : seg === 'fuerza' ? <Fuerza nav={nav} embebido /> : seg === 'movilidad' ? <Movilidad nav={nav} /> : <Tendones nav={nav} />}
     </Screen>
   )
 }
@@ -160,6 +163,7 @@ function Hoy({ nav }: { nav: Nav }) {
         </div>
       )}
 
+      <TarjetaGtg estado={estado} onAbrir={nav.abrirSkill} />
       <TarjetaMovilidadDiaria estado={estado} onEmpezar={setGuiada} />
 
       <SectionTitle derecha={<span className="text-sm text-muted">{calHecho}/{calentamiento.length}</span>}>Calentamiento y movilidad</SectionTitle>
@@ -216,7 +220,10 @@ function Hoy({ nav }: { nav: Nav }) {
             <ul className="m-0 flex flex-col gap-1 pl-5 text-sm">
               {enfriamiento.pasos.map((x) => (
                 <li key={x.nombre}>
-                  {x.nombre} <span className="text-xs text-muted">· {x.seg} s{x.lados ? ' por lado' : ''}</span>
+                  {x.nombre} <span className="text-xs text-muted">· {x.seg} s{x.lados ? ' por lado' : ''}</span>{' '}
+                  <a href={`https://www.youtube.com/results?search_query=${encodeURIComponent(COMO_EJ[x.nombre]?.buscar ?? x.nombre)}`} target="_blank" rel="noreferrer" className="text-xs text-accent">
+                    Vídeo
+                  </a>
                 </li>
               ))}
             </ul>
