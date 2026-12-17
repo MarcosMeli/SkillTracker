@@ -2,27 +2,46 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import type { Plugin } from 'vite'
 
 // Sirve los binarios de MediaPipe (detección de pose) desde nuestro propio dominio:
 // sin CDN externo y el vídeo nunca sale del dispositivo.
 const MP_DIR = resolve(__dirname, 'node_modules/@mediapipe/tasks-vision/wasm')
 const MP_FILES = ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']
+// Modelo de pose (versión fija): se descarga al compilar y se sirve desde la app, para que el
+// service worker lo precargue y la cámara funcione sin conexión desde el primer día.
+const MODELO = 'pose_landmarker_lite.task'
+const MODELO_URL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'
+const MODELO_CACHE = resolve(__dirname, 'node_modules/.cache/' + MODELO)
+async function modelo(): Promise<Buffer> {
+  if (existsSync(MODELO_CACHE)) return readFileSync(MODELO_CACHE)
+  const r = await fetch(MODELO_URL)
+  if (!r.ok) throw new Error(`No se pudo descargar el modelo de pose (${r.status})`)
+  const b = Buffer.from(await r.arrayBuffer())
+  mkdirSync(dirname(MODELO_CACHE), { recursive: true })
+  writeFileSync(MODELO_CACHE, b)
+  return b
+}
 function mediapipeWasm(): Plugin {
   return {
     name: 'mediapipe-wasm',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
+        if (req.url?.endsWith('/mediapipe/' + MODELO)) {
+          modelo().then((b) => res.end(b), next)
+          return
+        }
         const f = MP_FILES.find((x) => req.url?.endsWith('/mediapipe/' + x))
         if (!f) return next()
         res.setHeader('Content-Type', f.endsWith('.wasm') ? 'application/wasm' : 'text/javascript')
         res.end(readFileSync(resolve(MP_DIR, f)))
       })
     },
-    generateBundle() {
+    async generateBundle() {
       for (const f of MP_FILES) this.emitFile({ type: 'asset', fileName: 'mediapipe/' + f, source: readFileSync(resolve(MP_DIR, f)) })
+      this.emitFile({ type: 'asset', fileName: 'mediapipe/' + MODELO, source: await modelo() })
     },
   }
 }
@@ -38,13 +57,17 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       workbox: {
-        globIgnores: ['**/mediapipe/**', '**/pose-*.js'],
+        // el detector de pose (wasm ≈ 15 MB + modelo ≈ 6 MB) se precarga al instalar: la cámara funciona sin conexión
+        globPatterns: ['**/*.{js,css,html,svg,png,wasm,task}'],
+        maximumFileSizeToCacheInBytes: 20 * 1024 * 1024,
+        // notificaciones locales (prueba de notificaciones desde Perfil)
+        importScripts: ['sw-notificaciones.js'],
         runtimeCaching: [
           {
-            // binarios y modelo de pose: se descargan la primera vez que usas la cámara y quedan en caché
-            urlPattern: ({ url }) => url.pathname.includes('/mediapipe/') || url.hostname === 'storage.googleapis.com',
+            // respaldo: si el modelo no venía en la compilación, se baja de Google la primera vez y queda en caché
+            urlPattern: ({ url }) => url.hostname === 'storage.googleapis.com',
             handler: 'CacheFirst',
-            options: { cacheName: 'pose', expiration: { maxEntries: 10 } },
+            options: { cacheName: 'pose', expiration: { maxEntries: 4 } },
           },
         ],
       },

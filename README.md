@@ -37,6 +37,10 @@ PWA para trackear las skills de calistenia que vas desbloqueando, sus progresion
 - **Kg por ejercicio**: con tu peso, altura y tipo de cuerpo estima cuántos kg mueves en cada progresión (flexión ≈ 64 % de tu peso, dominada ≈ 95 %…), los kg por serie al registrar, los kg movidos en la semana y, en levers, plancha y bandera, la palanca en el hombro.
 - **Contador de reps con cámara**: dominadas (prono, supinas, anillas, remo australiano), flexiones, fondos, pike/HSPU, toes to bar / knee raise / leg raise, pistol, búlgara y shrimp. Cuenta en voz alta, avisa y no cuenta las reps parciales. Probado con tests simulados (`npm test`) y con vídeos reales de flexiones, dominadas y sentadillas.
 - **Ranking entre amigos**: por skill (progresión y mejor marca), racha, series y kg de la semana o % total.
+- **Enseñar una skill**: ficha con los pasos, cómo se hace cada uno y cuándo avanzar, para mandar a un amigo por enlace (la ve sin cuenta) o como texto.
+- **Lesiones**: historial por zona (hombro, codo, muñeca, espalda baja, rodilla). Mientras dura, la rutina quita lo que hay que evitar y baja el resto a una progresión que cargue menos la zona, con alternativas y ejercicios de mantenimiento. Propone registrarla si anotas molestias 3+ días en dos semanas.
+- **Cámara sin conexión**: el detector de pose (≈ 21 MB) se precarga al instalar la app; los vídeos de referencia siguen necesitando internet.
+- **Prueba de notificaciones** (temporal, en Perfil): pide permiso si hace falta y manda una notificación local al minuto.
 - **Perfil**: sincronización opcional con Supabase (enlace mágico por email), exportar/importar JSON, volver al perfil inicial.
 
 Funciona offline (service worker) y se puede instalar en la pantalla de inicio.
