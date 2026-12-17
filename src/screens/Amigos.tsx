@@ -3,7 +3,7 @@ import type { Nav } from '../App'
 import { IconAtras } from '../components/Icons'
 import { Bar } from '../components/Ring'
 import Sheet from '../components/Sheet'
-import { Card, SectionTitle, fechaCorta } from '../components/ui'
+import { Card, SectionTitle, Segmented, fechaCorta } from '../components/ui'
 import { catalogo, getSkill, GRUPOS, metricaNivel, unidad } from '../lib/catalogo'
 import { guiaDe } from '../data/guias'
 import {
@@ -17,7 +17,9 @@ import {
   miPerfil,
   publicarPerfil,
   quitarAmigo,
+  ranking,
   resumenDe,
+  type CriterioRanking,
   type Perfil,
   type Reto,
 } from '../lib/amigos'
@@ -152,7 +154,7 @@ export default function Amigos({ nav, onBack }: { nav: Nav; onBack: () => void }
               </button>
             </form>
             <span className="text-[11px] text-muted">
-              Tus amigos ven: % por grupo, nivel de cada skill, racha, nº de logros y tus últimos registros. No ven notas, molestias, peso ni tu email.
+              Tus amigos ven: % por grupo, nivel de cada skill, racha, nº de logros, series y kg movidos de la semana y tus últimos registros. No ven notas, molestias, tu peso ni tu email.
             </span>
             {yo && (
               <button
@@ -249,6 +251,8 @@ export default function Amigos({ nav, onBack }: { nav: Nav; onBack: () => void }
                 })}
             </>
           )}
+
+          {amigos.length > 0 && yoId && <Ranking yoId={yoId} miResumen={miResumen} amigos={amigos} nav={nav} />}
 
           <SectionTitle derecha={<button onClick={cargar} className="text-sm text-accent">Actualizar</button>}>Tus amigos</SectionTitle>
           {amigos.length === 0 && (
@@ -414,5 +418,85 @@ function RetoSheet({
         Enviar reto
       </button>
     </Sheet>
+  )
+}
+
+const MEDALLA = ['🥇', '🥈', '🥉']
+
+function Ranking({ yoId, miResumen, amigos, nav }: { yoId: string; miResumen: ReturnType<typeof resumenDe>; amigos: Perfil[]; nav: Nav }) {
+  const [criterio, setCriterio] = useState<CriterioRanking>('skill')
+  // por defecto, la skill que más gente tiene en común
+  const comunes = catalogo.skills
+    .map((s) => ({ s, n: [miResumen, ...amigos.map((a) => a.resumen)].filter((r) => r?.marcas?.[s.id]).length }))
+    .filter((x) => x.n > 0)
+    .sort((a, b) => b.n - a.n)
+  const [skillId, setSkillId] = useState(comunes[0]?.s.id ?? catalogo.skills[0].id)
+  const filas = ranking({ id: yoId, resumen: miResumen }, amigos, criterio, skillId)
+  const s = getSkill(skillId)!
+  const sinKg = criterio === 'volumen' && amigos.some((a) => a.resumen?.semana && a.resumen.semana.kg === undefined)
+  return (
+    <>
+      <SectionTitle>Ranking</SectionTitle>
+      <Segmented
+        opciones={[
+          { id: 'skill', label: 'Skill' },
+          { id: 'racha', label: 'Racha' },
+          { id: 'volumen', label: 'Semana' },
+          { id: 'total', label: '% total' },
+        ]}
+        valor={criterio}
+        onChange={setCriterio}
+      />
+      {criterio === 'skill' && (
+        <select
+          value={skillId}
+          onChange={(e) => setSkillId(e.target.value)}
+          aria-label="Skill del ranking"
+          className="h-11 rounded-xl bg-card px-3 text-[15px] text-fg outline-none focus:ring-2 focus:ring-accent"
+        >
+          {comunes.map(({ s: sk, n }) => (
+            <option key={sk.id} value={sk.id}>
+              {sk.nombre} ({n})
+            </option>
+          ))}
+        </select>
+      )}
+      <Card className="flex flex-col">
+        {filas.length === 0 && <span className="px-3.5 py-3 text-[13px] text-muted">Nadie tiene marcas en esta skill todavía.</span>}
+        {filas.map((f, i) => {
+          let valor = f.valor
+          let detalle = f.detalle
+          if (criterio === 'skill') {
+            const [nivel, v] = f.orden
+            valor = v ? `${v} ${unidad({ metrica: metricaNivel(s, nivel) }, v)}` : `nivel ${nivel + 1}`
+            detalle = s.progresiones[nivel]
+          }
+          return (
+            <div key={f.id} className={`flex items-center gap-3 px-3.5 py-2.5 ${i < filas.length - 1 ? 'border-b border-card-2' : ''} ${f.yo ? 'bg-accent/10' : ''}`}>
+              <span className="w-7 text-center text-lg tabular-nums">{MEDALLA[i] ?? <span className="text-sm text-muted">{i + 1}</span>}</span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className={`truncate text-[15px] ${f.yo ? 'font-bold' : 'font-semibold'}`}>{f.nombre}</span>
+                {detalle && <span className="truncate text-xs text-muted">{detalle}</span>}
+              </span>
+              <span className="text-[15px] font-bold tabular-nums">{valor}</span>
+            </div>
+          )
+        })}
+      </Card>
+      {criterio === 'skill' && filas.length > 1 && (
+        <button onClick={() => nav.abrirSkill(skillId)} className="-mt-1 self-start text-xs text-accent">
+          Ver {s.nombre} →
+        </button>
+      )}
+      <span className="-mt-1 text-[11px] text-muted">
+        {criterio === 'skill'
+          ? 'Ordena por progresión alcanzada y, a igual progresión, por tu mejor marca.'
+          : criterio === 'racha'
+            ? 'Días seguidos entrenando (y semanas seguidas con 2+ días).'
+            : criterio === 'volumen'
+              ? `Series de los últimos 7 días y kg movidos estimados.${sinKg ? ' Los kg de tus amigos aparecen cuando actualicen la app y guarden su peso.' : ''}`
+              : '% total del cuerpo desbloqueado.'}
+      </span>
+    </>
   )
 }

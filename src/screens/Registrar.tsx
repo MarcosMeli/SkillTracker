@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import HoldTimer from '../components/HoldTimer'
+import RepCounter from '../components/RepCounter'
+import { soportaReps } from '../lib/reps'
+import { cargaNivel } from '../lib/carga'
 import { IconX } from '../components/Icons'
 import { catalogo, getSkill, metricaNivel, unidad } from '../lib/catalogo'
 import { guiaDe } from '../data/guias'
@@ -15,6 +18,7 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
   const [skillId, setSkillId] = useState(inicial.skillId ?? recientes[0] ?? catalogo.skills[0].id)
   const [lastre, setLastre] = useState(0)
   const [manosLibres, setManosLibres] = useState(false)
+  const [contador, setContador] = useState(false)
   const s = getSkill(skillId)!
   const actual = estado.marcas[skillId]
   const [nivel, setNivel] = useState(inicial.nivel ?? actual?.nivel ?? 0)
@@ -129,6 +133,11 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
               Cronómetro manos libres (voz y cámara)
             </button>
           )}
+          {met === 'reps' && soportaReps(skillId, nivel) && (
+            <button onClick={() => setContador(true)} className="h-11 rounded-xl bg-card-2 text-sm font-semibold text-fg">
+              Contar reps con la cámara
+            </button>
+          )}
           {CON_LASTRE.includes(skillId) && met === 'reps' && (
             <div className="flex items-center justify-between rounded-xl bg-card-2 px-3 py-1.5">
               <span className="text-sm text-muted">Lastre</span>
@@ -143,6 +152,24 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
               </div>
             </div>
           )}
+          {(() => {
+            const c = cargaNivel(estado, skillId, nivel, CON_LASTRE.includes(skillId) && met === 'reps' ? lastre : 0)
+            if (!c) return null
+            return (
+              <span className="text-center text-xs text-muted">
+                {c.verbo === 'mueves' ? (
+                  <>
+                    ≈ <b className="text-fg">{c.kg} kg</b> por rep · <b className="text-fg">{(c.kg * valor).toLocaleString('es')} kg</b> en la serie
+                  </>
+                ) : (
+                  <>
+                    Sostienes ≈ <b className="text-fg">{c.kg} kg</b>
+                    {c.palanca && <> · palanca como {c.palanca.equivKg} kg con el brazo estirado</>}
+                  </>
+                )}
+              </span>
+            )
+          })()}
           {guia && (
             <span className={`text-center text-xs ${mejor >= guia.meta || valor >= guia.meta ? 'font-semibold text-accent-soft' : 'text-muted'}`}>
               Para avanzar: {guia.series} × {guia.meta} {unidad({ metrica: met }, guia.meta)}
@@ -156,6 +183,16 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
           Guardar
         </button>
       </div>
+      {contador && (
+        <RepCounter
+          skillId={skillId}
+          nivel={nivel}
+          onClose={() => {
+            setContador(false)
+            onClose()
+          }}
+        />
+      )}
       {manosLibres && (
         <HoldTimer
           skillId={skillId}

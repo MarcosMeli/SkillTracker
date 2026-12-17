@@ -33,6 +33,10 @@ PWA para trackear las skills de calistenia que vas desbloqueando, sus progresion
 - **Salud y otras apps**: “Enviar a Salud” con un atajo de iOS, exportar sesiones en TCX (Strava → Health Connect) o CSV.
 - **Colores**: 7 temas, incluido dorado sobre negro.
 - **Accesos rápidos**: mantén pulsado el icono de la app instalada (Registrar serie, Cronómetro, Rutina).
+- **Test inicial (onboarding)**: la primera vez que abres la app en un dispositivo te pregunta peso, altura, tipo de cuerpo y lo más difícil que te sale en tirón, empuje, core y piernas. Desbloquea esas progresiones (y deduce las que implican: si haces muscle-up, haces dominadas y fondos), te muestra tu % de partida y por dónde empezar. Se puede repetir desde Perfil.
+- **Kg por ejercicio**: con tu peso, altura y tipo de cuerpo estima cuántos kg mueves en cada progresión (flexión ≈ 64 % de tu peso, dominada ≈ 95 %…), los kg por serie al registrar, los kg movidos en la semana y, en levers, plancha y bandera, la palanca en el hombro.
+- **Contador de reps con cámara**: dominadas (prono, supinas, anillas, remo australiano), flexiones, fondos, pike/HSPU, toes to bar / knee raise / leg raise, pistol, búlgara y shrimp. Cuenta en voz alta, avisa y no cuenta las reps parciales. Probado con tests simulados (`npm test`) y con vídeos reales de flexiones, dominadas y sentadillas.
+- **Ranking entre amigos**: por skill (progresión y mejor marca), racha, series y kg de la semana o % total.
 - **Perfil**: sincronización opcional con Supabase (enlace mágico por email), exportar/importar JSON, volver al perfil inicial.
 
 Funciona offline (service worker) y se puede instalar en la pantalla de inicio.

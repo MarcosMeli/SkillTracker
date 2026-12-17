@@ -11,6 +11,9 @@ import { fijarNivel, useEstado } from '../lib/store'
 import { comparar, TIERS } from '../lib/estandares'
 import { fuerzaRelativa } from '../lib/fuerza'
 import { soportaPose } from '../lib/pose'
+import { soportaReps } from '../lib/reps'
+import { cargaNivel, type Carga } from '../lib/carga'
+import { pesoActual } from '../lib/store'
 
 export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav; onBack: () => void }) {
   const estado = useEstado()
@@ -103,6 +106,15 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
             <span className="text-[10px] font-normal text-muted">arranca y para solo</span>
           </button>
         )}
+        {soportaReps(s.id, Math.min(trabajo, s.progresiones.length - 1)) && metricaNivel(s, Math.min(trabajo, s.progresiones.length - 1)) === 'reps' && (
+          <button
+            onClick={() => nav.reps(s.id, Math.min(trabajo, s.progresiones.length - 1))}
+            className="flex h-11 flex-1 flex-col items-center justify-center rounded-2xl bg-card text-[13px] leading-tight font-semibold"
+          >
+            Contar reps con cámara
+            <span className="text-[10px] font-normal text-muted">cuenta y avisa si son parciales</span>
+          </button>
+        )}
         <button
           onClick={() => nav.comparar(s.id, Math.min(trabajo, s.progresiones.length - 1))}
           className="flex h-11 flex-1 flex-col items-center justify-center rounded-2xl bg-card text-[13px] leading-tight font-semibold"
@@ -181,6 +193,7 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
                     {g && (
                       <span className="text-xs text-muted">
                         Avanza con {g.series} × {g.meta} {u(i, g.meta)}
+                        {cargaNivel(estado, s.id, i) && ` · ≈ ${cargaNivel(estado, s.id, i)!.kg} kg`}
                       </span>
                     )}
                   </span>
@@ -198,6 +211,10 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
                     <span className="text-[11px] font-semibold tracking-wide text-muted uppercase">Por qué importa</span>
                     <p className="m-0 text-sm leading-relaxed">{g.porque}</p>
                   </div>
+                  {(() => {
+                    const c = cargaNivel(estado, s.id, i)
+                    return c ? <CargaInfo c={c} /> : null
+                  })()}
                   <div className="rounded-xl bg-goal px-3 py-2 text-[13px]">
                     <span className="font-semibold text-accent-soft">Cuándo avanzar: </span>
                     {g.series} series de {g.meta} {u(i, g.meta)} con buena técnica
@@ -217,6 +234,11 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
           )
         })}
       </div>
+      {!pesoActual(estado) && (
+        <button onClick={() => nav.irA('perfil')} className="-mt-1 self-start px-1 text-left text-xs text-accent">
+          Guarda tu peso en Perfil para ver cuántos kg mueves en cada paso →
+        </button>
+      )}
       <p className="-mt-1 m-0 px-1 text-xs text-muted">
         Toca un paso para ver la guía; el círculo lo marca como desbloqueado. Criterios basados en la{' '}
         <a href={RR_URL} target="_blank" rel="noreferrer" className="text-accent">
@@ -274,6 +296,26 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
           </Card>
         </>
       )}
+    </div>
+  )
+}
+
+function CargaInfo({ c }: { c: Carga }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-[11px] font-semibold tracking-wide text-muted uppercase">Carga estimada</span>
+      <p className="m-0 text-sm leading-relaxed">
+        {c.verbo === 'mueves' ? 'Mueves' : 'Sostienes'} <b>≈ {c.kg} kg</b> ({Math.round(c.fraccion * 100)} % de tu peso)
+        {c.verbo === 'mueves' ? ' en cada repetición' : ''}
+        {c.porMagra ? `, ${c.porMagra.toFixed(2).replace('.', ',')} kg por kg de músculo y hueso` : ''}.
+        {c.palanca && (
+          <>
+            {' '}
+            El momento en el hombro ronda <b>{c.palanca.nm} N·m</b>: como sostener <b>{c.palanca.equivKg} kg</b> con el brazo estirado
+            {c.palanca.alturaEstimada ? ' (con 175 cm; guarda tu altura para afinarlo)' : ''}.
+          </>
+        )}
+      </p>
     </div>
   )
 }

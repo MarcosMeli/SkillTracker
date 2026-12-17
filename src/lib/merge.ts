@@ -83,6 +83,7 @@ export function fusionar(local: Estado, remoto: Estado): ResultadoFusion {
       deload: masReciente.deload ?? (masReciente === local ? remoto.deload : local.deload),
       tema: masReciente.tema ?? local.tema ?? remoto.tema,
       cuerpo: (local.cuerpo?.fecha ?? '') >= (remoto.cuerpo?.fecha ?? '') ? local.cuerpo : remoto.cuerpo,
+      onboarding: max(local.onboarding, remoto.onboarding),
       actualizado: max(local.actualizado, remoto.actualizado)!,
     },
     traidos,
