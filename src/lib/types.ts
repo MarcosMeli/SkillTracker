@@ -10,6 +10,10 @@ export interface Skill {
   secundarios: string[]
   progresiones: string[]
   fuerza: string[]
+  /** 'movilidad': skill de movilidad (no suma al % de fuerza) */
+  tipo?: 'movilidad'
+  /** zonas de movilidad que trabaja */
+  zonas?: string[]
 }
 
 export interface Catalogo {
@@ -68,6 +72,22 @@ export interface Lesion {
   fecha: string
 }
 
+export interface MedicionRom {
+  id: string
+  test: string
+  valor: number
+  fecha: string
+  /** medida con la cámara */
+  camara?: boolean
+}
+
+export interface SesionMovilidad {
+  minutos: number
+  rutinas: string[]
+  /** última edición, para fusionar */
+  fecha: string
+}
+
 export interface Recordatorio {
   dias: number[] // 0 = domingo … 6 = sábado
   hora: string // HH:MM
@@ -108,6 +128,12 @@ export interface Estado {
   tema?: string
   cuerpo?: Cuerpo
   lesiones?: Lesion[]
+  /** mediciones de tests de rango de movimiento */
+  rom?: MedicionRom[]
+  /** minutos de movilidad guiada por día (YYYY-MM-DD) */
+  movilidad?: Record<string, SesionMovilidad>
+  /** nombres de ejercicios: estilo calistenia (flexiones, dominadas) o CrossFit (push-ups, pull-ups) */
+  estilo?: 'calistenia' | 'crossfit'
   /** fecha en que se hizo (o se saltó) el test inicial */
   onboarding?: string
 }

@@ -14,8 +14,13 @@ import Fuerza from './Fuerza'
 import HoldTimer from '../components/HoldTimer'
 import { calentamientoPara } from '../data/calentamiento'
 import { lesionesActivas, REHAB } from '../lib/lesiones'
+import Movilidad, { TarjetaMovilidadDiaria } from './Movilidad'
+import RutinaGuiada from '../components/RutinaGuiada'
+import { ENFRIAMIENTO, type PasoRutina, type RutinaMov } from '../data/movilidad'
+import { gruposDeSkill } from '../lib/catalogo'
+import type { Skill } from '../lib/types'
 
-type Seg = 'hoy' | 'fuerza'
+type Seg = 'hoy' | 'fuerza' | 'movilidad'
 
 export default function Rutina({ nav }: { nav: Nav }) {
   const [seg, setSeg] = useState<Seg>('hoy')
@@ -26,11 +31,12 @@ export default function Rutina({ nav }: { nav: Nav }) {
         opciones={[
           { id: 'hoy', label: 'Rutina de hoy' },
           { id: 'fuerza', label: 'Fuerza' },
+          { id: 'movilidad', label: 'Movilidad' },
         ]}
         valor={seg}
         onChange={setSeg}
       />
-      {seg === 'hoy' ? <Hoy nav={nav} /> : <Fuerza nav={nav} embebido />}
+      {seg === 'hoy' ? <Hoy nav={nav} /> : seg === 'fuerza' ? <Fuerza nav={nav} embebido /> : <Movilidad nav={nav} />}
     </Screen>
   )
 }
@@ -63,6 +69,8 @@ function Hoy({ nav }: { nav: Nav }) {
   useEffect(() => localStorage.setItem(KEY() + ':cal', JSON.stringify(cal)), [cal])
   const calentamiento = useMemo(() => calentamientoPara(rutina.bloques.map((b) => b.skill.id)), [rutina])
   const calHecho = calentamiento.filter((c) => cal[c.ej.nombre]).length
+  const [guiada, setGuiada] = useState<RutinaMov | null>(null)
+  const enfriamiento = useMemo(() => enfriamientoPara(rutina.bloques.map((b) => b.skill)), [rutina])
 
   useEffect(() => localStorage.setItem(KEY(), JSON.stringify(hechas)), [hechas])
 
@@ -152,6 +160,8 @@ function Hoy({ nav }: { nav: Nav }) {
         </div>
       )}
 
+      <TarjetaMovilidadDiaria estado={estado} onEmpezar={setGuiada} />
+
       <SectionTitle derecha={<span className="text-sm text-muted">{calHecho}/{calentamiento.length}</span>}>Calentamiento y movilidad</SectionTitle>
       <Card className="flex flex-col">
         {calentamiento.map(({ ej }, i) => {
@@ -198,6 +208,25 @@ function Hoy({ nav }: { nav: Nav }) {
         </>
       )}
 
+      {enfriamiento.pasos.length > 0 && (
+        <>
+          <SectionTitle derecha={<span className="text-sm text-muted">~{Math.round(enfriamiento.pasos.reduce((a, x) => a + x.seg * (x.lados ? 2 : 1), 0) / 60)} min</span>}>Enfriamiento</SectionTitle>
+          <Card className="flex flex-col gap-2 p-3.5">
+            <span className="text-[13px] text-muted">Según lo que entrenaste hoy:</span>
+            <ul className="m-0 flex flex-col gap-1 pl-5 text-sm">
+              {enfriamiento.pasos.map((x) => (
+                <li key={x.nombre}>
+                  {x.nombre} <span className="text-xs text-muted">· {x.seg} s{x.lados ? ' por lado' : ''}</span>
+                </li>
+              ))}
+            </ul>
+            <button onClick={() => setGuiada(enfriamiento)} className="h-11 rounded-xl bg-card-2 text-sm font-semibold">
+              Enfriamiento guiado
+            </button>
+          </Card>
+        </>
+      )}
+
       <button onClick={() => setNota(true)} className="h-12 rounded-2xl bg-card-2 text-[15px] font-semibold">
         {estado.notas?.[diaDe(new Date())] ? 'Editar notas de la sesión' : hoyEntrenado ? 'Terminar sesión y anotar sensaciones' : 'Anotar sensaciones'}
       </button>
@@ -215,6 +244,7 @@ function Hoy({ nav }: { nav: Nav }) {
         </button>
       )}
 
+      {guiada && <RutinaGuiada rutina={guiada} onClose={() => setGuiada(null)} />}
       {descanso && <Descanso {...descanso} onFin={() => setDescanso(null)} onMas={() => setDescanso({ fin: descanso.fin + 30000, total: descanso.total + 30 })} />}
       {nota && <NotaSheet onClose={() => setNota(false)} />}
       {test && <TestSheet onClose={() => setTest(false)} />}
@@ -237,6 +267,20 @@ function Hoy({ nav }: { nav: Nav }) {
       )}
     </>
   )
+}
+
+/** Enfriamiento: estiramientos de los grupos trabajados, sin repetir, máximo 7. */
+export function enfriamientoPara(skills: Skill[]): RutinaMov {
+  const grupos = [...new Set(skills.flatMap((s) => gruposDeSkill(s)))]
+  const vistos = new Set<string>()
+  const pasos: PasoRutina[] = []
+  for (const g of grupos)
+    for (const x of ENFRIAMIENTO[g] ?? [])
+      if (!vistos.has(x.nombre)) {
+        vistos.add(x.nombre)
+        pasos.push(x)
+      }
+  return { id: 'enfriamiento', nombre: 'Enfriamiento', zona: 'todo', pasos: pasos.slice(0, 7) }
 }
 
 function Stat({ valor, label }: { valor: number | string; label: string }) {

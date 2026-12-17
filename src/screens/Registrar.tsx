@@ -4,7 +4,7 @@ import RepCounter from '../components/RepCounter'
 import { soportaReps } from '../lib/reps'
 import { cargaNivel } from '../lib/carga'
 import { IconX } from '../components/Icons'
-import { catalogo, getSkill, metricaNivel, unidad } from '../lib/catalogo'
+import { catalogo, getSkill, metricaNivel, unidad, movilidad } from '../lib/catalogo'
 import { guiaDe } from '../data/guias'
 import { mejorEnNivel } from '../lib/progreso'
 import { registrar, useEstado } from '../lib/store'
@@ -80,11 +80,20 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
             onChange={(e) => cambiarSkill(e.target.value)}
             className="h-11 rounded-xl bg-card-2 px-3 text-[15px] text-fg outline-none focus:ring-2 focus:ring-accent"
           >
-            {catalogo.skills.map((sk) => (
-              <option key={sk.id} value={sk.id}>
-                {sk.nombre}
-              </option>
-            ))}
+            <optgroup label="Fuerza">
+              {catalogo.skills.map((sk) => (
+                <option key={sk.id} value={sk.id}>
+                  {sk.nombre}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Movilidad">
+              {movilidad.map((sk) => (
+                <option key={sk.id} value={sk.id}>
+                  {sk.nombre}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </label>
 

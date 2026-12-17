@@ -77,6 +77,14 @@ export function fusionar(local: Estado, remoto: Estado): ResultadoFusion {
   }
   const lesiones = [...lesMap.values()].filter((l) => !borrados['l:' + l.id] || borrados['l:' + l.id] < l.fecha).sort((a, b) => b.desde.localeCompare(a.desde))
 
+  // tests de movilidad: unión por id, respetando borrados
+  const romMap = new Map((local.rom ?? []).map((r) => [r.id, r]))
+  for (const r of remoto.rom ?? []) if (!romMap.has(r.id)) romMap.set(r.id, r)
+  const rom = [...romMap.values()].filter((r) => !borrados['rom:' + r.id]).sort((a, b) => b.fecha.localeCompare(a.fecha))
+  // movilidad por día: gana la edición más reciente
+  const movilidad = { ...(local.movilidad ?? {}) }
+  for (const [d, m] of Object.entries(remoto.movilidad ?? {})) if (!movilidad[d] || m.fecha > movilidad[d].fecha) movilidad[d] = m
+
   const masReciente = remoto.actualizado > local.actualizado ? remoto : local
   return {
     estado: {
@@ -93,6 +101,9 @@ export function fusionar(local: Estado, remoto: Estado): ResultadoFusion {
       cuerpo: (local.cuerpo?.fecha ?? '') >= (remoto.cuerpo?.fecha ?? '') ? local.cuerpo : remoto.cuerpo,
       onboarding: max(local.onboarding, remoto.onboarding),
       lesiones,
+      rom,
+      movilidad,
+      estilo: masReciente.estilo ?? local.estilo ?? remoto.estilo,
       actualizado: max(local.actualizado, remoto.actualizado)!,
     },
     traidos,

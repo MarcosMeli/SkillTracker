@@ -1,4 +1,5 @@
 import type { Metrica } from '../lib/types'
+import { GUIAS_MOVILIDAD } from './movilidad'
 
 /**
  * Guía de cada progresión, en el mismo orden que `progresiones` en catalogo.json.
@@ -248,7 +249,7 @@ export const GUIAS: Record<string, Guia[]> = {
 }
 
 export function guiaDe(skillId: string, nivel: number): Guia | undefined {
-  return GUIAS[skillId]?.[nivel]
+  return GUIAS[skillId]?.[nivel] ?? GUIAS_MOVILIDAD[skillId]?.[nivel]
 }
 
 export function urlVideo(g: Guia): string {

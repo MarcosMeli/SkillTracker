@@ -11,7 +11,7 @@ import RepCounter from './components/RepCounter'
 import Onboarding from './screens/Onboarding'
 import FichaSkill from './components/FichaSkill'
 import { getEstado, necesitaOnboarding, useEstado } from './lib/store'
-import { metricaNivel, getSkill } from './lib/catalogo'
+import { aplicarEstilo, metricaNivel, getSkill } from './lib/catalogo'
 import Perfil from './screens/Perfil'
 import Amigos from './screens/Amigos'
 import VideoComparar from './components/VideoComparar'
@@ -63,6 +63,8 @@ export default function App() {
   const [reps, setReps] = useState<{ skillId: string; nivel: number } | null>(null)
   const [ficha, setFicha] = useState<{ skillId: string; recibida?: boolean } | null>(fichaInicial && getSkill(fichaInicial) ? { skillId: fichaInicial, recibida: true } : null)
   const estado = useEstado()
+  // nombres estilo calistenia o CrossFit: se aplica antes de pintar las pantallas
+  aplicarEstilo(estado.estilo)
   // 'auto': primera vez en el dispositivo; 'manual': repetir el test desde Perfil
   const [onboarding, setOnboarding] = useState<'auto' | 'manual' | null>(() => (necesitaOnboarding(getEstado()) ? 'auto' : null))
   useTema()
