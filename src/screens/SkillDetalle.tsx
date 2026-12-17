@@ -10,6 +10,7 @@ import { avanceSkill, listoParaAvanzar, mejorEnNivel } from '../lib/progreso'
 import { fijarNivel, useEstado } from '../lib/store'
 import { comparar, TIERS } from '../lib/estandares'
 import { fuerzaRelativa } from '../lib/fuerza'
+import { soportaPose } from '../lib/pose'
 
 export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav; onBack: () => void }) {
   const estado = useEstado()
@@ -92,6 +93,24 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
       >
         Registrar {metricaNivel(s, Math.max(nivel, 0)) === 'segundos' ? 'tiempo' : 'repeticiones'}
       </button>
+      <div className="-mt-1 flex gap-2">
+        {soportaPose(s.id) && metricaNivel(s, Math.min(trabajo, s.progresiones.length - 1)) === 'segundos' && (
+          <button
+            onClick={() => nav.hold(s.id, Math.min(trabajo, s.progresiones.length - 1), true)}
+            className="flex h-11 flex-1 flex-col items-center justify-center rounded-2xl bg-card text-[13px] leading-tight font-semibold"
+          >
+            Medir con cámara
+            <span className="text-[10px] font-normal text-muted">arranca y para solo</span>
+          </button>
+        )}
+        <button
+          onClick={() => nav.comparar(s.id, Math.min(trabajo, s.progresiones.length - 1))}
+          className="flex h-11 flex-1 flex-col items-center justify-center rounded-2xl bg-card text-[13px] leading-tight font-semibold"
+        >
+          Comparar técnica
+          <span className="text-[10px] font-normal text-muted">tu vídeo vs referencia</span>
+        </button>
+      </div>
 
       {(() => {
         const c = comparar(s, estado)

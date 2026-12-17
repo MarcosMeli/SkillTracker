@@ -55,7 +55,7 @@ export default function Calendario({ estado, onDia }: { estado: Estado; onDia: (
               onClick={() => onDia(c)}
               aria-label={`${c}${activo ? `, ${n} registros` : ''}`}
               className={`relative flex aspect-square items-center justify-center rounded-lg text-xs font-semibold ${c === hoy ? 'ring-1 ring-fg' : ''} ${activo ? 'text-accent-ink' : 'bg-card-2 text-muted'}`}
-              style={activo ? { background: `rgba(255,138,51,${alpha})` } : undefined}
+              style={activo ? { background: `color-mix(in srgb, var(--color-accent) ${Math.round(alpha * 100)}%, transparent)` } : undefined}
             >
               {Number(c.slice(8))}
               {nota?.molestias.length ? <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-red-500" /> : null}

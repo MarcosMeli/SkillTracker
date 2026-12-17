@@ -117,7 +117,7 @@ export function soportaPose(skillId: string) {
 export function evaluar(skillId: string, nivel: number, lm: Punto[]): Lectura & { visible: boolean } {
   const regla = REGLAS[skillId]
   if (!regla) return { enPosicion: false, visible: false }
-  if (lm.length < 29) return { enPosicion: false, visible: false, aviso: 'No te veo: ponte frente a la cámara' }
+  if (lm.length < 29) return { enPosicion: false, visible: false, aviso: 'No te veo entero: aléjate un poco y ponte de perfil' }
   const l = lado(lm)
   if (l.visible < 0.5) return { enPosicion: false, visible: false, aviso: 'Que se te vea el cuerpo entero, de perfil' }
   return { ...regla(l, nivel), visible: true }

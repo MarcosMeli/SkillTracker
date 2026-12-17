@@ -1,10 +1,12 @@
 import type { GrupoId } from '../lib/types'
-
-const BASE = [0x2e, 0x2f, 0x35]
-const ACCENT = [0xff, 0x8a, 0x33]
+import { getEstado } from '../lib/store'
+import { getTema, rgb } from '../lib/tema'
 
 /** Intensidad del color según %: 0% = base, >0 arranca en 30% de mezcla y satura hacia ~60%. */
 export function colorPct(p: number): string {
+  const t0 = getTema(getEstado().tema)
+  const BASE = rgb(t0.fondos?.track ?? '#2E2F35')
+  const ACCENT = rgb(t0.acento)
   if (p <= 0) return `rgb(${BASE.join(',')})`
   const t = Math.min(1, 0.3 + (0.7 * p * 1.6) / 100)
   return `rgb(${BASE.map((v, i) => Math.round(v + (ACCENT[i] - v) * t)).join(',')})`
@@ -20,7 +22,7 @@ interface Props {
 /** Diagrama simplificado frente/espalda (mismo SVG que el diseño "Actual"). */
 export default function Body({ pct, width = 170, seleccionado, onSelect }: Props) {
   const c = (g: GrupoId) => colorPct(pct[g])
-  const neutral = `rgb(${BASE.join(',')})`
+  const neutral = colorPct(0)
   const h = Math.round((width * 222) / 210)
   const props = (g: GrupoId) => ({
     fill: c(g),
@@ -31,7 +33,7 @@ export default function Body({ pct, width = 170, seleccionado, onSelect }: Props
   const resumen = (Object.keys(pct) as GrupoId[]).map((g) => `${g} ${pct[g]}%`).join(', ')
   return (
     <svg viewBox="0 0 210 222" width={width} height={h} role="img" aria-label={`Diagrama del cuerpo: ${resumen}`}>
-      <g stroke="#1C1D21" strokeWidth={1.5} strokeLinejoin="round" style={{ transition: 'opacity .2s' }}>
+      <g stroke={getTema(getEstado().tema).fondos?.card ?? '#1C1D21'} strokeWidth={1.5} strokeLinejoin="round" style={{ transition: 'opacity .2s' }}>
         {/* Frente */}
         <circle cx="50" cy="15" r="11" fill={neutral} />
         <rect x="45" y="25" width="10" height="8" rx="2" fill={neutral} />

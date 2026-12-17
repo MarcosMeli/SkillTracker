@@ -3,6 +3,7 @@ import { catalogo, metricaNivel } from './catalogo'
 import { avanceSkill, listoParaAvanzar, porcentajePorGrupo, siguienteObjetivo } from './progreso'
 import { grupoDe } from './catalogo'
 import type { Estado, Metrica, Skill } from './types'
+import { ajustarDeload, deloadActivo } from './sesiones'
 
 export interface Bloque {
   skill: Skill
@@ -17,6 +18,8 @@ export interface Bloque {
 export interface Rutina {
   bloques: Bloque[]
   fuerza: string[]
+  /** semana de descarga activa: volumen e intensidad reducidos */
+  deload: boolean
 }
 
 /** Semilla por día: la rutina cambia cada día pero es estable dentro del mismo día. */
@@ -56,23 +59,27 @@ export function rutinaDelDia(e: Estado, hoy = new Date()): Rutina {
     `Tu grupo más flojo (${flojo})`,
   )
 
+  const deload = deloadActivo(e, hoy)
   const bloques = elegidas.map<Bloque>(({ s, motivo }) => {
     const m = e.marcas[s.id]
     let nivel = m ? m.nivel : 0
-    if (listoParaAvanzar(s, e)) nivel = m!.nivel + 1
+    if (listoParaAvanzar(s, e) && !deload) nivel = m!.nivel + 1
     nivel = Math.min(nivel, s.progresiones.length - 1)
     const g = guiaDe(s.id, nivel)
     const metrica = metricaNivel(s, nivel)
+    let series = g?.series ?? 3
+    let meta = g?.meta ?? s.objetivo
+    if (deload) ({ series, meta } = ajustarDeload(series, meta, metrica))
     return {
       skill: s,
       nivel,
-      series: g?.series ?? 3,
-      meta: g?.meta ?? s.objetivo,
+      series,
+      meta,
       metrica,
       descanso: metrica === 'segundos' ? 120 : 150,
-      motivo,
+      motivo: deload ? `Descarga · ${motivo.toLowerCase()}` : motivo,
     }
   })
-  const fuerza = [...new Set(bloques.flatMap((b) => b.skill.fuerza))].slice(0, 4)
-  return { bloques, fuerza }
+  const fuerza = [...new Set(bloques.flatMap((b) => b.skill.fuerza))].slice(0, deload ? 2 : 4)
+  return { bloques, fuerza, deload }
 }

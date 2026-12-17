@@ -59,15 +59,15 @@ export default function Evolucion({ skill, estado }: { skill: Skill; estado: Est
         ))}
         {meta !== undefined && (
           <g>
-            <line x1={pad.l} x2={W - pad.r} y1={y(meta)} y2={y(meta)} stroke="#FFB073" strokeDasharray="4 4" strokeWidth="1.2" />
-            <text x={W - pad.r} y={y(meta) - 5} textAnchor="end" fontSize="10" fill="#FFB073">
+            <line x1={pad.l} x2={W - pad.r} y1={y(meta)} y2={y(meta)} style={{ stroke: 'var(--color-accent-soft)' }} strokeDasharray="4 4" strokeWidth="1.2" />
+            <text x={W - pad.r} y={y(meta) - 5} textAnchor="end" fontSize="10" style={{ fill: 'var(--color-accent-soft)' }}>
               meta {meta}
             </text>
           </g>
         )}
-        {puntos.length > 1 && <path d={linea} fill="none" stroke="#FF8A33" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />}
+        {puntos.length > 1 && <path d={linea} fill="none" style={{ stroke: 'var(--color-accent)' }} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />}
         {puntos.map((p) => (
-          <circle key={p.d} cx={x(p.t)} cy={y(p.v)} r={p.v === best ? 5 : 3.5} fill={p.v === best ? '#FF8A33' : '#1C1D21'} stroke="#FF8A33" strokeWidth="2" />
+          <circle key={p.d} cx={x(p.t)} cy={y(p.v)} r={p.v === best ? 5 : 3.5} style={{ fill: p.v === best ? 'var(--color-accent)' : 'var(--color-card)', stroke: 'var(--color-accent)' }} strokeWidth="2" />
         ))}
         {puntos.length > 0 && (
           <>

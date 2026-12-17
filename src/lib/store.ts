@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { catalogo, getSkill } from './catalogo'
-import type { Estado, NotaSesion, Recordatorio, Registro } from './types'
+import type { Cuerpo, Deload, Estado, NotaSesion, Recordatorio, Registro } from './types'
 
 const KEY = 'skilltracker:v1'
 const listeners = new Set<() => void>()
@@ -147,4 +147,17 @@ export function registrarPeso(kg: number) {
 export function pesoActual(e: Estado = estado): number | undefined {
   const p = e.pesos ?? []
   return p.length ? p[p.length - 1].kg : undefined
+}
+
+export function guardarDeload(d: Deload | undefined) {
+  setEstado({ ...estado, deload: d, actualizado: ahora() })
+}
+
+export function guardarTema(tema: string) {
+  setEstado({ ...estado, tema, actualizado: ahora() })
+}
+
+export function guardarCuerpo(c: Omit<Cuerpo, 'fecha'>) {
+  const fecha = ahora()
+  setEstado({ ...estado, cuerpo: { ...estado.cuerpo, ...c, fecha }, actualizado: fecha })
 }

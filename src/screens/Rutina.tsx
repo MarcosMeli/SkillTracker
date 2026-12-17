@@ -6,8 +6,9 @@ import TestSheet from '../components/TestSheet'
 import { Card, Header, Screen, SectionTitle, Segmented } from '../components/ui'
 import { unidad } from '../lib/catalogo'
 import { rutinaDelDia, type Bloque } from '../lib/rutina'
-import { diasEntrenados, rachaDias, rachaSemanas } from '../lib/sesiones'
-import { diaDe, getEstado, registrar, useEstado } from '../lib/store'
+import { descartarDeload, diasEntrenados, rachaDias, rachaSemanas, sugerirDeload } from '../lib/sesiones'
+import { soportaPose } from '../lib/pose'
+import { diaDe, getEstado, guardarDeload, registrar, useEstado } from '../lib/store'
 import { DIAS_ENTRE_TESTS } from '../lib/tests'
 import Fuerza from './Fuerza'
 import HoldTimer from '../components/HoldTimer'
@@ -38,12 +39,25 @@ const KEY = () => `skilltracker:series:${diaDe(new Date())}`
 function Hoy({ nav }: { nav: Nav }) {
   const estado = useEstado()
   // la rutina se fija al abrir la pantalla para que no cambie mientras registras series
-  const [rutina] = useState(() => rutinaDelDia(estado))
+  const [rutina, setRutina] = useState(() => rutinaDelDia(estado))
+  const [sugerencia, setSugerencia] = useState(() => sugerirDeload(estado))
+  const empezarDeload = () => {
+    const desde = diaDe(new Date())
+    const hasta = diaDe(new Date(Date.now() + 6 * 86400000))
+    guardarDeload({ desde, hasta, motivo: sugerencia?.motivo ?? 'Elegida a mano' })
+    setSugerencia(null)
+    setRutina(rutinaDelDia(getEstado()))
+  }
+  const terminarDeload = () => {
+    const d = getEstado().deload
+    if (d) guardarDeload({ ...d, cancelado: true })
+    setRutina(rutinaDelDia(getEstado()))
+  }
   const [hechas, setHechas] = useState<Record<string, number>>(() => JSON.parse(localStorage.getItem(KEY()) ?? '{}'))
   const [descanso, setDescanso] = useState<{ fin: number; total: number } | null>(null)
   const [nota, setNota] = useState(false)
   const [test, setTest] = useState(false)
-  const [hold, setHold] = useState<Bloque | null>(null)
+  const [hold, setHold] = useState<(Bloque & { camara?: boolean }) | null>(null)
   const [cal, setCal] = useState<Record<string, boolean>>(() => JSON.parse(localStorage.getItem(KEY() + ':cal') ?? '{}'))
   useEffect(() => localStorage.setItem(KEY() + ':cal', JSON.stringify(cal)), [cal])
   const calentamiento = useMemo(() => calentamientoPara(rutina.bloques.map((b) => b.skill.id)), [rutina])
@@ -74,6 +88,39 @@ function Hoy({ nav }: { nav: Nav }) {
         <Stat valor={semanas} label={semanas === 1 ? 'semana activa' : 'semanas activas'} />
         <Stat valor={`${seriesHechas}/${totalSeries}`} label="series hoy" />
       </div>
+
+      {rutina.deload && estado.deload && (
+        <div className="flex flex-col gap-2 rounded-2xl border border-accent/40 bg-goal px-3.5 py-3">
+          <span className="text-xs font-semibold text-accent-soft">SEMANA DE DESCARGA · HASTA EL {new Date(estado.deload.hasta + 'T12:00').toLocaleDateString('es', { weekday: 'long', day: 'numeric' }).toUpperCase()}</span>
+          <span className="text-[13px] text-fg">
+            Mitad de series, ~70% de la meta y sin subir de nivel. Técnica perfecta y nada al fallo: la semana que viene vuelves con más fuerza.
+          </span>
+          <button onClick={terminarDeload} className="self-start text-xs text-muted underline">
+            Terminar la descarga antes
+          </button>
+        </div>
+      )}
+
+      {!rutina.deload && sugerencia && (
+        <div className="flex flex-col gap-2 rounded-2xl bg-goal px-3.5 py-3">
+          <span className="text-xs font-semibold text-accent-soft">¿SEMANA DE DESCARGA? · {sugerencia.motivo.toUpperCase()}</span>
+          <span className="text-[13px] text-fg">{sugerencia.detalle} Durante 7 días la rutina baja a la mitad de series y ~70% de la meta.</span>
+          <div className="flex gap-2">
+            <button
+              onClick={() => {
+                descartarDeload()
+                setSugerencia(null)
+              }}
+              className="h-9 flex-1 rounded-full bg-card-2 text-[13px]"
+            >
+              Ahora no
+            </button>
+            <button onClick={empezarDeload} className="h-9 flex-[2] rounded-full bg-accent text-[13px] font-semibold text-accent-ink">
+              Empezar descarga
+            </button>
+          </div>
+        </div>
+      )}
 
       {tocaTest && (
         <div className="flex items-center gap-3 rounded-2xl bg-goal px-3.5 py-3">
@@ -118,7 +165,7 @@ function Hoy({ nav }: { nav: Nav }) {
       <SectionTitle>Rutina de hoy</SectionTitle>
       <p className="-mt-2 m-0 text-[13px] text-muted">Generada a partir de tus objetivos. Toca "Serie hecha" al terminar cada serie y arranca el descanso.</p>
       {rutina.bloques.map((b) => (
-        <BloqueCard key={b.skill.id} b={b} hechas={hechas[b.skill.id] ?? 0} onSerie={(v) => serieHecha(b, v)} onAbrir={() => nav.abrirSkill(b.skill.id)} onHold={() => setHold(b)} />
+        <BloqueCard key={`${b.skill.id}:${b.nivel}:${b.meta}`} b={b} hechas={hechas[b.skill.id] ?? 0} onSerie={(v) => serieHecha(b, v)} onAbrir={() => nav.abrirSkill(b.skill.id)} onHold={(camara) => setHold({ ...b, camara })} />
       ))}
 
       {rutina.fuerza.length > 0 && (
@@ -138,9 +185,19 @@ function Hoy({ nav }: { nav: Nav }) {
       <button onClick={() => setNota(true)} className="h-12 rounded-2xl bg-card-2 text-[15px] font-semibold">
         {estado.notas?.[diaDe(new Date())] ? 'Editar notas de la sesión' : hoyEntrenado ? 'Terminar sesión y anotar sensaciones' : 'Anotar sensaciones'}
       </button>
-      <button onClick={() => setTest(true)} className="-mt-1 h-11 text-sm text-accent">
-        Hacer un test de nivel
-      </button>
+      <div className="-mt-1 flex justify-center gap-4">
+        <button onClick={() => setTest(true)} className="h-11 text-sm text-accent">
+          Hacer un test de nivel
+        </button>
+        <button onClick={() => nav.comparar()} className="h-11 text-sm text-accent">
+          Comparar técnica en vídeo
+        </button>
+      </div>
+      {!rutina.deload && !sugerencia && (
+        <button onClick={empezarDeload} className="-mt-3 h-9 text-xs text-muted">
+          Empezar una semana de descarga
+        </button>
+      )}
 
       {descanso && <Descanso {...descanso} onFin={() => setDescanso(null)} onMas={() => setDescanso({ fin: descanso.fin + 30000, total: descanso.total + 30 })} />}
       {nota && <NotaSheet onClose={() => setNota(false)} />}
@@ -149,6 +206,7 @@ function Hoy({ nav }: { nav: Nav }) {
         <HoldTimer
           skillId={hold.skill.id}
           nivel={hold.nivel}
+          inicialCamara={hold.camara}
           onClose={() => {
             // si guardó, cuenta como serie hecha
             const ultimo = getEstado().historial[0]
@@ -174,7 +232,7 @@ function Stat({ valor, label }: { valor: number | string; label: string }) {
   )
 }
 
-function BloqueCard({ b, hechas, onSerie, onAbrir, onHold }: { b: Bloque; hechas: number; onSerie: (v: number) => void; onAbrir: () => void; onHold: () => void }) {
+function BloqueCard({ b, hechas, onSerie, onAbrir, onHold }: { b: Bloque; hechas: number; onSerie: (v: number) => void; onAbrir: () => void; onHold: (camara?: boolean) => void }) {
   const [valor, setValor] = useState(b.meta)
   const completo = hechas >= b.series
   const paso = b.metrica === 'segundos' ? 5 : 1
@@ -211,8 +269,13 @@ function BloqueCard({ b, hechas, onSerie, onAbrir, onHold }: { b: Bloque; hechas
       {!completo ? (
         <div className="flex gap-2">
           {b.metrica === 'segundos' && (
-            <button onClick={onHold} className="h-11 flex-1 rounded-xl bg-card-2 text-sm font-semibold">
+            <button onClick={() => onHold()} className="h-11 flex-1 rounded-xl bg-card-2 text-sm font-semibold">
               Manos libres
+            </button>
+          )}
+          {b.metrica === 'segundos' && soportaPose(b.skill.id) && (
+            <button onClick={() => onHold(true)} className="h-11 flex-1 rounded-xl bg-card-2 text-sm font-semibold">
+              Cámara
             </button>
           )}
           <button onClick={() => onSerie(valor)} className="h-11 flex-[2] rounded-xl bg-accent text-sm font-semibold text-accent-ink">

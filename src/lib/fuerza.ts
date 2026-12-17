@@ -1,6 +1,6 @@
 import { getSkill } from './catalogo'
 import { pesoActual } from './store'
-import type { Estado } from './types'
+import type { Composicion, Estado } from './types'
 
 /** Nivel a partir del cual la skill es el ejercicio completo (para estimar 1RM). */
 const NIVEL_COMPLETO: Record<string, number> = {
@@ -49,4 +49,26 @@ export function fuerzaRelativa(e: Estado): FuerzaRelativa[] {
     })
   }
   return out.sort((a, b) => b.relativa - a.relativa)
+}
+
+/** Tipos de cuerpo (nombres en broma) con un % de grasa orientativo para estimar la masa magra. */
+export const COMPOSICIONES: { id: Composicion; nombre: string; emoji: string; desc: string; grasa: number }[] = [
+  { id: 'fideo', nombre: 'Fideo', emoji: '🍝', desc: 'Delgado, poco músculo', grasa: 12 },
+  { id: 'marcado', nombre: 'Marcado', emoji: '🔪', desc: 'Abdominales a la vista', grasa: 11 },
+  { id: 'musculado', nombre: 'Musculado', emoji: '💪', desc: 'Mucho músculo, algo de grasa', grasa: 15 },
+  { id: 'normalito', nombre: 'Normalito', emoji: '🙂', desc: 'Ni fu ni fa', grasa: 20 },
+  { id: 'regordete', nombre: 'Regordete', emoji: '🥐', desc: 'Algo de pancita', grasa: 26 },
+  { id: 'obeso', nombre: 'Obeso', emoji: '🍔', desc: 'Bastante grasa que mover', grasa: 33 },
+]
+
+export function imc(kg?: number, alturaCm?: number): number | undefined {
+  if (!kg || !alturaCm) return undefined
+  return kg / (alturaCm / 100) ** 2
+}
+
+/** Masa magra estimada = peso × (1 − % grasa orientativo del tipo de cuerpo). */
+export function masaMagra(kg?: number, c?: Composicion): number | undefined {
+  const comp = COMPOSICIONES.find((x) => x.id === c)
+  if (!kg || !comp) return undefined
+  return kg * (1 - comp.grasa / 100)
 }
