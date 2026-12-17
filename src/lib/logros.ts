@@ -12,6 +12,8 @@ export interface Logro {
   tipo: 'skill' | 'hito'
   /** 0..1 para mostrar el progreso de los que faltan */
   progreso: (e: Estado) => number
+  /** skill a la que lleva al tocarlo */
+  skillId?: string
 }
 
 const sigla = (nombre: string) =>
@@ -27,8 +29,8 @@ const nivelesTotales = (e: Estado) => Object.values(e.marcas).reduce((a, m) => a
 const mejorReps = (e: Estado, skillId: string, minNivel: number) =>
   Math.max(0, ...e.historial.filter((r) => r.skillId === skillId && r.nivel >= minNivel).map((r) => r.valor))
 
-const hito = (id: string, titulo: string, detalle: string, s: string, progreso: (e: Estado) => number): Logro => ({
-  id, titulo, detalle, sigla: s, tipo: 'hito', progreso,
+const hito = (id: string, titulo: string, detalle: string, s: string, progreso: (e: Estado) => number, skillId?: string): Logro => ({
+  id, titulo, detalle, sigla: s, tipo: 'hito', progreso, skillId,
 })
 const ratio = (v: number, meta: number) => Math.min(1, v / meta)
 
@@ -41,6 +43,7 @@ export const LOGROS: Logro[] = [
     sigla: sigla(s.nombre),
     tipo: 'skill',
     progreso: (e) => avanceSkill(s, e),
+    skillId: s.id,
   })),
   hito('registros-1', 'Primer registro', 'Registra tu primera marca', '1', (e) => ratio(e.historial.length, 1)),
   hito('registros-50', '50 registros', 'Registra 50 marcas', '50', (e) => ratio(e.historial.length, 50)),
@@ -50,9 +53,9 @@ export const LOGROS: Logro[] = [
   hito('semanas-4', 'Un mes constante', '4 semanas seguidas con 2+ entrenos', '4S', (e) => ratio(rachaSemanas(e), 4)),
   hito('semanas-12', 'Tres meses constante', '12 semanas seguidas con 2+ entrenos', '12S', (e) => ratio(rachaSemanas(e), 12)),
   hito('test-1', 'Primer test', 'Haz tu primer test de nivel', 'T', (e) => (e.historial.some((r) => r.test) ? 1 : 0)),
-  hito('pullups-10', '10 dominadas', '10 pull-ups estrictas seguidas', '10', (e) => ratio(mejorReps(e, 'dominadas-prono', 3), 10)),
-  hito('pullups-20', '20 dominadas', '20 pull-ups estrictas seguidas', '20', (e) => ratio(mejorReps(e, 'dominadas-prono', 3), 20)),
-  hito('pushups-30', '30 flexiones', '30 flexiones seguidas', '30', (e) => ratio(mejorReps(e, 'flexiones', 1), 30)),
+  hito('pullups-10', '10 dominadas', '10 pull-ups estrictas seguidas', '10', (e) => ratio(mejorReps(e, 'dominadas-prono', 3), 10), 'dominadas-prono'),
+  hito('pullups-20', '20 dominadas', '20 pull-ups estrictas seguidas', '20', (e) => ratio(mejorReps(e, 'dominadas-prono', 3), 20), 'dominadas-prono'),
+  hito('pushups-30', '30 flexiones', '30 flexiones seguidas', '30', (e) => ratio(mejorReps(e, 'flexiones', 1), 30), 'flexiones'),
   hito('niveles-10', '10 progresiones', 'Desbloquea 10 progresiones', 'x10', (e) => ratio(nivelesTotales(e), 10)),
   hito('niveles-40', '40 progresiones', 'Desbloquea 40 progresiones', 'x40', (e) => ratio(nivelesTotales(e), 40)),
   hito('cuerpo-25', '25 % del cuerpo', 'Llega al 25 % del cuerpo desbloqueado', '25%', (e) => ratio(porcentajeTotal(e), 25)),

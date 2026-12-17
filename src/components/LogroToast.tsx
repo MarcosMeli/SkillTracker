@@ -4,7 +4,7 @@ import { getLogro, logrosConseguidos } from '../lib/logros'
 import { guardarLogros, useEstado } from '../lib/store'
 
 /** Detecta logros nuevos, los guarda con fecha y muestra un aviso dorado. */
-export default function LogroToast() {
+export default function LogroToast({ onAbrirSkill }: { onAbrirSkill?: (id: string) => void }) {
   const estado = useEstado()
   const [cola, setCola] = useState<string[]>([])
 
@@ -29,7 +29,10 @@ export default function LogroToast() {
   if (!l) return null
   return (
     <button
-      onClick={() => setCola((c) => c.slice(1))}
+      onClick={() => {
+        if (l.skillId) onAbrirSkill?.(l.skillId)
+        setCola((c) => c.slice(1))
+      }}
       className="anim-fade fixed top-4 left-1/2 z-[60] flex w-[calc(100%-24px)] max-w-[480px] -translate-x-1/2 items-center gap-3 rounded-2xl bg-black p-3 text-left shadow-2xl ring-1 ring-[#D4AF37]/60"
       role="status"
     >
