@@ -2,7 +2,8 @@ import { useState } from 'react'
 import type { Nav } from '../App'
 import { IconCheck, IconChevron } from '../components/Icons'
 import { Bar } from '../components/Ring'
-import { Header, Screen } from '../components/ui'
+import { Header, Screen, Segmented } from '../components/ui'
+import Arbol from '../components/Arbol'
 import { catalogo, GRUPOS, gruposDeSkill } from '../lib/catalogo'
 import { avanceSkill, listoParaAvanzar } from '../lib/progreso'
 import { useEstado } from '../lib/store'
@@ -11,12 +12,25 @@ import type { GrupoId } from '../lib/types'
 export default function Skills({ nav }: { nav: Nav }) {
   const estado = useEstado()
   const [filtro, setFiltro] = useState<GrupoId | 'todas'>('todas')
+  const [vista, setVista] = useState<'lista' | 'arbol'>('lista')
   const lista = catalogo.skills.filter((s) => filtro === 'todas' || s.primarios.some((m) => catalogo.musculos[filtro].includes(m)))
   const desbloqueadas = catalogo.skills.filter((s) => avanceSkill(s, estado) >= 1).length
 
   return (
     <Screen>
       <Header titulo="Skills" derecha={<span className="text-sm text-muted">{desbloqueadas}/{catalogo.skills.length} completas</span>} />
+      <Segmented
+        opciones={[
+          { id: 'lista', label: 'Lista' },
+          { id: 'arbol', label: 'Árbol' },
+        ]}
+        valor={vista}
+        onChange={setVista}
+      />
+      {vista === 'arbol' ? (
+        <Arbol estado={estado} nav={nav} />
+      ) : (
+      <>
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
         {[{ id: 'todas' as const, nombre: 'Todas' }, ...GRUPOS].map((g) => (
           <button
@@ -58,6 +72,8 @@ export default function Skills({ nav }: { nav: Nav }) {
           )
         })}
       </div>
+      </>
+      )}
     </Screen>
   )
 }

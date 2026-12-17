@@ -3,6 +3,7 @@ import type { Nav } from '../App'
 import { guiaDe, RR_URL, urlVideo } from '../data/guias'
 import { IconAtras, IconCheck, IconChevron, IconLock } from '../components/Icons'
 import Ring, { Bar } from '../components/Ring'
+import Evolucion from '../components/Evolucion'
 import { Card, SectionTitle, fechaCorta } from '../components/ui'
 import { getSkill, GRUPOS, grupoDe, metricaNivel, MUSCULO_NOMBRE, unidad } from '../lib/catalogo'
 import { avanceSkill, listoParaAvanzar, mejorEnNivel } from '../lib/progreso'
@@ -89,6 +90,13 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
       >
         Registrar {metricaNivel(s, Math.max(nivel, 0)) === 'segundos' ? 'tiempo' : 'repeticiones'}
       </button>
+
+      {registros.length > 0 && (
+        <>
+          <SectionTitle>Evolución</SectionTitle>
+          <Evolucion skill={s} estado={estado} />
+        </>
+      )}
 
       <SectionTitle>Progresiones</SectionTitle>
       <div className="flex flex-col gap-2">

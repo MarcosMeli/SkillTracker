@@ -1,12 +1,29 @@
 import { useState } from 'react'
 import { Card, Header, Screen, SectionTitle } from '../components/ui'
-import { exportar, importar, reiniciar } from '../lib/store'
+import { exportar, guardarRecordatorio, importar, reiniciar, useEstado } from '../lib/store'
+import { icsRecordatorio } from '../lib/ics'
 import { cerrarSesion, enviarMagicLink, useSync } from '../lib/sync'
 
 export default function Perfil() {
   const sync = useSync()
   const [email, setEmail] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
+  const estado = useEstado()
+  const [dias, setDias] = useState<number[]>(estado.recordatorio?.dias ?? [1, 3, 5])
+  const [hora, setHora] = useState(estado.recordatorio?.hora ?? '19:00')
+  const toggleDia = (d: number) => setDias((x) => (x.includes(d) ? x.filter((y) => y !== d) : [...x, d].sort()))
+  const descargarIcs = () => {
+    if (dias.length === 0) return
+    const r = { dias, hora }
+    guardarRecordatorio(r)
+    const blob = new Blob([icsRecordatorio(r, window.location.origin + window.location.pathname)], { type: 'text/calendar' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = 'entreno-calistenia.ics'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    setMsg('Abre el archivo descargado para añadir el recordatorio a tu calendario.')
+  }
 
   const descargar = () => {
     const blob = new Blob([exportar()], { type: 'application/json' })
@@ -88,6 +105,31 @@ export default function Perfil() {
             </div>
           </div>
         )}
+      </Card>
+
+      <SectionTitle>Recordatorio de entreno</SectionTitle>
+      <Card className="flex flex-col gap-3 p-3.5">
+        <div className="grid grid-cols-7 gap-1">
+          {['D', 'L', 'M', 'X', 'J', 'V', 'S'].map((d, i) => (
+            <button
+              key={d}
+              onClick={() => toggleDia(i)}
+              aria-pressed={dias.includes(i)}
+              aria-label={['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][i]}
+              className={`h-10 rounded-lg text-sm font-semibold ${dias.includes(i) ? 'bg-accent text-accent-ink' : 'bg-card-2 text-muted'}`}
+            >
+              {d}
+            </button>
+          ))}
+        </div>
+        <label className="flex items-center justify-between text-sm">
+          <span className="text-muted">Hora</span>
+          <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className="h-10 rounded-lg bg-card-2 px-3 text-fg outline-none" />
+        </label>
+        <button onClick={descargarIcs} disabled={dias.length === 0} className="h-11 rounded-xl bg-accent text-sm font-semibold text-accent-ink disabled:opacity-40">
+          Añadir al calendario del móvil
+        </button>
+        <span className="text-xs text-muted">Crea un evento semanal con aviso en tu calendario (iPhone, Android o Google Calendar), que te recuerda entrenar aunque la app esté cerrada.</span>
       </Card>
 
       <SectionTitle>Datos</SectionTitle>

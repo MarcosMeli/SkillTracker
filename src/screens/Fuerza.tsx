@@ -6,7 +6,7 @@ import { avanceSkill, porcentajePorGrupo } from '../lib/progreso'
 import { useEstado } from '../lib/store'
 
 /** Ejercicios de fuerza recomendados para las skills en curso o del grupo más flojo. */
-export default function Fuerza({ nav }: { nav: Nav }) {
+export default function Fuerza({ nav, embebido }: { nav: Nav; embebido?: boolean }) {
   const estado = useEstado()
   const pg = porcentajePorGrupo(estado)
   const flojos = [...GRUPOS].sort((a, b) => pg[a.id] - pg[b.id]).slice(0, 2)
@@ -51,9 +51,8 @@ export default function Fuerza({ nav }: { nav: Nav }) {
       </>
     )
 
-  return (
-    <Screen>
-      <Header titulo="Fuerza" />
+  const contenido = (
+    <>
       <p className="-mt-1 m-0 text-sm text-muted">Ejercicios de base para desbloquear las próximas progresiones.</p>
 
       <SectionTitle>Los que más skills desbloquean</SectionTitle>
@@ -71,6 +70,13 @@ export default function Fuerza({ nav }: { nav: Nav }) {
 
       {bloque('Para tus skills en curso', enCurso)}
       {bloque(`Para tus grupos más flojos (${flojos.map((g) => g.nombre.toLowerCase()).join(' y ')})`, paraFlojos)}
+    </>
+  )
+  if (embebido) return contenido
+  return (
+    <Screen>
+      <Header titulo="Fuerza" />
+      {contenido}
     </Screen>
   )
 }

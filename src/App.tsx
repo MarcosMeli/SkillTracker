@@ -4,10 +4,11 @@ import Progreso from './screens/Progreso'
 import Skills from './screens/Skills'
 import SkillDetalle from './screens/SkillDetalle'
 import Registrar from './screens/Registrar'
-import Fuerza from './screens/Fuerza'
+import Rutina from './screens/Rutina'
+import LogroToast from './components/LogroToast'
 import Perfil from './screens/Perfil'
 
-export type Tab = 'progreso' | 'skills' | 'fuerza' | 'perfil'
+export type Tab = 'progreso' | 'skills' | 'rutina' | 'perfil'
 
 export interface Nav {
   abrirSkill: (id: string) => void
@@ -43,8 +44,8 @@ export default function App() {
           <Progreso nav={nav} />
         ) : tab === 'skills' ? (
           <Skills nav={nav} />
-        ) : tab === 'fuerza' ? (
-          <Fuerza nav={nav} />
+        ) : tab === 'rutina' ? (
+          <Rutina nav={nav} />
         ) : (
           <Perfil />
         )}
@@ -60,11 +61,12 @@ export default function App() {
         >
           <IconMas />
         </button>
-        <TabBtn label="Fuerza" activo={!skillId && tab === 'fuerza'} onClick={() => nav.irA('fuerza')}><IconFuerza /></TabBtn>
+        <TabBtn label="Entrenar" activo={!skillId && tab === 'rutina'} onClick={() => nav.irA('rutina')}><IconFuerza /></TabBtn>
         <TabBtn label="Perfil" activo={!skillId && tab === 'perfil'} onClick={() => nav.irA('perfil')}><IconPerfil /></TabBtn>
       </nav>
 
       {sheet && <Registrar inicial={sheet} onClose={() => setSheet(null)} />}
+      <LogroToast />
     </div>
   )
 }
