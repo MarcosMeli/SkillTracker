@@ -4,7 +4,7 @@ import { IconCheck, IconChevron } from '../components/Icons'
 import { Bar } from '../components/Ring'
 import { Header, Screen } from '../components/ui'
 import { catalogo, GRUPOS, gruposDeSkill } from '../lib/catalogo'
-import { avanceSkill } from '../lib/progreso'
+import { avanceSkill, listoParaAvanzar } from '../lib/progreso'
 import { useEstado } from '../lib/store'
 import type { GrupoId } from '../lib/types'
 
@@ -37,6 +37,7 @@ export default function Skills({ nav }: { nav: Nav }) {
             <button key={s.id} onClick={() => nav.abrirSkill(s.id)} className="flex flex-col gap-2 rounded-2xl bg-card px-3.5 py-3 text-left">
               <div className="flex items-center gap-2">
                 <span className="flex-1 text-[15px] font-medium">{s.nombre}</span>
+                {listoParaAvanzar(s, estado) && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-accent-ink">SUBE DE NIVEL</span>}
                 {a >= 1 && (
                   <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent text-accent-ink">
                     <IconCheck width={12} height={12} />

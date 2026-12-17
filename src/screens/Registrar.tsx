@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { IconX } from '../components/Icons'
-import { catalogo, getSkill, unidad } from '../lib/catalogo'
+import { catalogo, getSkill, metricaNivel, unidad } from '../lib/catalogo'
+import { guiaDe } from '../data/guias'
+import { mejorEnNivel } from '../lib/progreso'
 import { registrar, useEstado } from '../lib/store'
 
 export default function Registrar({ inicial, onClose }: { inicial: { skillId?: string; nivel?: number }; onClose: () => void }) {
@@ -9,7 +11,13 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
   const s = getSkill(skillId)!
   const actual = estado.marcas[skillId]
   const [nivel, setNivel] = useState(inicial.nivel ?? actual?.nivel ?? 0)
-  const [valor, setValor] = useState<number>(actual && actual.nivel === (inicial.nivel ?? actual.nivel) ? actual.valor || 1 : s.metrica === 'segundos' ? 10 : 1)
+  const [valor, setValor] = useState<number>(() => {
+    const n = inicial.nivel ?? actual?.nivel ?? 0
+    return mejorEnNivel(skillId, n, estado) || (metricaNivel(s, n) === 'segundos' ? 10 : 1)
+  })
+  const met = metricaNivel(s, nivel)
+  const guia = guiaDe(skillId, nivel)
+  const mejor = mejorEnNivel(skillId, nivel, estado)
 
   // Cronómetro para holds (L-sit, dead hang, front lever…)
   const [corriendo, setCorriendo] = useState(false)
@@ -25,7 +33,7 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
     const sk = getSkill(id)!
     const m = estado.marcas[id]
     setNivel(m?.nivel ?? 0)
-    setValor(m?.valor || (sk.metrica === 'segundos' ? 10 : 1))
+    setValor(m?.valor || (metricaNivel(sk, m?.nivel ?? 0) === 'segundos' ? 10 : 1))
     setCorriendo(false)
   }
 
@@ -35,7 +43,7 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
     onClose()
   }
 
-  const paso = s.metrica === 'segundos' ? 5 : 1
+  const paso = met === 'segundos' ? 5 : 1
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label="Registrar marca">
@@ -72,6 +80,7 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
                 key={p}
                 onClick={() => setNivel(i)}
                 aria-pressed={nivel === i}
+                ref={nivel === i ? (el) => el?.scrollIntoView({ inline: 'center', block: 'nearest' }) : undefined}
                 className={`h-9 shrink-0 rounded-full px-3.5 text-[13px] ${nivel === i ? 'bg-accent font-semibold text-accent-ink' : 'bg-card-2 text-muted'}`}
               >
                 {p}
@@ -81,7 +90,7 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-semibold text-muted uppercase">{s.metrica === 'segundos' ? 'Tiempo aguantado' : 'Repeticiones'}</span>
+          <span className="text-xs font-semibold text-muted uppercase">{met === 'segundos' ? 'Tiempo aguantado' : 'Repeticiones'}</span>
           <div className="flex items-center gap-3">
             <button aria-label="Menos" onClick={() => setValor((v) => Math.max(0, v - paso))} className="h-14 w-14 rounded-2xl bg-card-2 text-2xl">
               −
@@ -95,15 +104,15 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
                 onChange={(e) => setValor(Math.max(0, Number(e.target.value) || 0))}
                 style={{ width: `${Math.max(2, String(valor).length) + 0.5}ch` }}
                 className="bg-transparent text-center text-[44px] font-bold text-fg outline-none"
-                aria-label={s.metrica === 'segundos' ? 'Segundos' : 'Repeticiones'}
+                aria-label={met === 'segundos' ? 'Segundos' : 'Repeticiones'}
               />
-              <span className="text-muted">{unidad(s, valor)}</span>
+              <span className="text-muted">{unidad({ metrica: met }, valor)}</span>
             </label>
             <button aria-label="Más" onClick={() => setValor((v) => v + paso)} className="h-14 w-14 rounded-2xl bg-card-2 text-2xl">
               +
             </button>
           </div>
-          {s.metrica === 'segundos' && (
+          {met === 'segundos' && (
             <button
               onClick={() => {
                 if (!corriendo) {
@@ -117,10 +126,11 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
               {corriendo ? 'Parar cronómetro' : 'Usar cronómetro'}
             </button>
           )}
-          {actual && (
-            <span className="text-center text-xs text-muted">
-              Marca actual: {s.progresiones[actual.nivel]}
-              {actual.valor > 0 && ` · ${actual.valor} ${unidad(s, actual.valor)}`}
+          {guia && (
+            <span className={`text-center text-xs ${mejor >= guia.meta || valor >= guia.meta ? 'font-semibold text-accent-soft' : 'text-muted'}`}>
+              Para avanzar: {guia.series} × {guia.meta} {unidad({ metrica: met }, guia.meta)}
+              {mejor > 0 && ` · tu mejor: ${mejor}`}
+              {valor >= guia.meta && ' · ¡cumples el objetivo!'}
             </span>
           )}
         </div>

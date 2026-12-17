@@ -52,7 +52,13 @@ export function getSkill(id: string): Skill | undefined {
   return catalogo.skills.find((s) => s.id === id)
 }
 
-export function unidad(skill: Skill, valor?: number): string {
+export function unidad(skill: Skill | { metrica: Skill['metrica'] }, valor?: number): string {
   if (skill.metrica === 'segundos') return 's'
   return valor === 1 ? 'rep' : 'reps'
+}
+
+import { guiaDe } from '../data/guias'
+/** Métrica efectiva de un nivel (algunos pasos son holds dentro de skills de reps). */
+export function metricaNivel(skill: Skill, nivel: number): Skill['metrica'] {
+  return guiaDe(skill.id, nivel)?.metrica ?? skill.metrica
 }
