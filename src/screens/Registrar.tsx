@@ -1,13 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import HoldTimer from '../components/HoldTimer'
 import { IconX } from '../components/Icons'
 import { catalogo, getSkill, metricaNivel, unidad } from '../lib/catalogo'
 import { guiaDe } from '../data/guias'
 import { mejorEnNivel } from '../lib/progreso'
 import { registrar, useEstado } from '../lib/store'
 
+export const CON_LASTRE = ['dominadas-supinas', 'dominadas-prono', 'dominadas-anillas', 'fondos', 'muscle-up']
+
 export default function Registrar({ inicial, onClose }: { inicial: { skillId?: string; nivel?: number }; onClose: () => void }) {
   const estado = useEstado()
-  const [skillId, setSkillId] = useState(inicial.skillId ?? catalogo.skills[0].id)
+  // skills usadas recientemente: acceso en un toque
+  const recientes = [...new Set(estado.historial.map((r) => r.skillId))].slice(0, 5)
+  const [skillId, setSkillId] = useState(inicial.skillId ?? recientes[0] ?? catalogo.skills[0].id)
+  const [lastre, setLastre] = useState(0)
+  const [manosLibres, setManosLibres] = useState(false)
   const s = getSkill(skillId)!
   const actual = estado.marcas[skillId]
   const [nivel, setNivel] = useState(inicial.nivel ?? actual?.nivel ?? 0)
@@ -19,27 +26,18 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
   const guia = guiaDe(skillId, nivel)
   const mejor = mejorEnNivel(skillId, nivel, estado)
 
-  // Cronómetro para holds (L-sit, dead hang, front lever…)
-  const [corriendo, setCorriendo] = useState(false)
-  const inicio = useRef(0)
-  useEffect(() => {
-    if (!corriendo) return
-    const t = setInterval(() => setValor(Math.floor((Date.now() - inicio.current) / 1000)), 200)
-    return () => clearInterval(t)
-  }, [corriendo])
-
   const cambiarSkill = (id: string) => {
     setSkillId(id)
     const sk = getSkill(id)!
     const m = estado.marcas[id]
     setNivel(m?.nivel ?? 0)
     setValor(m?.valor || (metricaNivel(sk, m?.nivel ?? 0) === 'segundos' ? 10 : 1))
-    setCorriendo(false)
+    setLastre(0)
   }
 
   const guardar = () => {
     if (valor <= 0) return
-    registrar(skillId, nivel, valor)
+    registrar(skillId, nivel, valor, { lastre: CON_LASTRE.includes(skillId) && lastre > 0 ? lastre : undefined })
     onClose()
   }
 
@@ -57,6 +55,20 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
           </button>
         </div>
 
+        {recientes.length > 1 && (
+          <div className="no-scrollbar -mx-4 -mb-2 flex gap-2 overflow-x-auto px-4">
+            {recientes.map((id) => (
+              <button
+                key={id}
+                onClick={() => cambiarSkill(id)}
+                aria-pressed={id === skillId}
+                className={`h-8 shrink-0 rounded-full px-3 text-xs ${id === skillId ? 'bg-chip font-semibold text-fg' : 'bg-card-2 text-muted'}`}
+              >
+                {getSkill(id)?.nombre.replace(/\s*\(.*\)/, '')}
+              </button>
+            ))}
+          </div>
+        )}
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-semibold text-muted uppercase">Skill</span>
           <select
@@ -113,18 +125,23 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
             </button>
           </div>
           {met === 'segundos' && (
-            <button
-              onClick={() => {
-                if (!corriendo) {
-                  inicio.current = Date.now()
-                  setValor(0)
-                }
-                setCorriendo(!corriendo)
-              }}
-              className={`h-11 rounded-xl text-sm font-semibold ${corriendo ? 'bg-accent text-accent-ink' : 'bg-card-2 text-fg'}`}
-            >
-              {corriendo ? 'Parar cronómetro' : 'Usar cronómetro'}
+            <button onClick={() => setManosLibres(true)} className="h-11 rounded-xl bg-card-2 text-sm font-semibold text-fg">
+              Cronómetro manos libres (voz y cámara)
             </button>
+          )}
+          {CON_LASTRE.includes(skillId) && met === 'reps' && (
+            <div className="flex items-center justify-between rounded-xl bg-card-2 px-3 py-1.5">
+              <span className="text-sm text-muted">Lastre</span>
+              <div className="flex items-center gap-2">
+                <button aria-label="Menos lastre" onClick={() => setLastre((l) => Math.max(0, l - 2.5))} className="h-9 w-9 rounded-lg bg-card text-lg">
+                  −
+                </button>
+                <span className="w-16 text-center text-sm font-semibold">{lastre ? `+${lastre} kg` : 'sin'}</span>
+                <button aria-label="Más lastre" onClick={() => setLastre((l) => l + 2.5)} className="h-9 w-9 rounded-lg bg-card text-lg">
+                  +
+                </button>
+              </div>
+            </div>
           )}
           {guia && (
             <span className={`text-center text-xs ${mejor >= guia.meta || valor >= guia.meta ? 'font-semibold text-accent-soft' : 'text-muted'}`}>
@@ -139,6 +156,16 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
           Guardar
         </button>
       </div>
+      {manosLibres && (
+        <HoldTimer
+          skillId={skillId}
+          nivel={nivel}
+          onClose={() => {
+            setManosLibres(false)
+            onClose()
+          }}
+        />
+      )}
     </div>
   )
 }

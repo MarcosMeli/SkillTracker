@@ -8,6 +8,8 @@ import { Card, SectionTitle, fechaCorta } from '../components/ui'
 import { getSkill, GRUPOS, grupoDe, metricaNivel, MUSCULO_NOMBRE, unidad } from '../lib/catalogo'
 import { avanceSkill, listoParaAvanzar, mejorEnNivel } from '../lib/progreso'
 import { fijarNivel, useEstado } from '../lib/store'
+import { comparar, TIERS } from '../lib/estandares'
+import { fuerzaRelativa } from '../lib/fuerza'
 
 export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav; onBack: () => void }) {
   const estado = useEstado()
@@ -90,6 +92,38 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
       >
         Registrar {metricaNivel(s, Math.max(nivel, 0)) === 'segundos' ? 'tiempo' : 'repeticiones'}
       </button>
+
+      {(() => {
+        const c = comparar(s, estado)
+        if (!c) return null
+        const fr = fuerzaRelativa(estado).find((f) => f.skillId === s.id)
+        return (
+          <>
+            <SectionTitle>Tu nivel</SectionTitle>
+            <Card className="flex flex-col gap-2.5 p-3.5">
+              <div className="flex items-baseline justify-between">
+                <span className="text-[17px] font-bold">{c.tier >= 0 ? TIERS[c.tier] : 'Aún sin nivel'}</span>
+                {c.siguiente && <span className="text-xs text-muted">Siguiente: {TIERS[c.tier + 1]}</span>}
+              </div>
+              <div className="grid grid-cols-4 gap-1">
+                {TIERS.map((t, i) => (
+                  <div key={t} className="flex flex-col gap-1">
+                    <span className={`h-2 rounded-full ${i <= c.tier ? 'bg-accent' : 'bg-track'}`} />
+                    <span className={`text-[10px] ${i === c.tier ? 'font-semibold text-fg' : 'text-muted'}`}>{t}</span>
+                  </div>
+                ))}
+              </div>
+              {c.siguiente && <span className="text-[13px] text-muted">Para {TIERS[c.tier + 1].toLowerCase()}: {c.siguiente}.</span>}
+              {fr && (
+                <span className="text-[13px] text-muted">
+                  Fuerza relativa: <b className="text-fg">×{fr.relativa.toFixed(2)}</b> tu peso (1RM estimado {fr.rm} kg, con {fr.base}).
+                </span>
+              )}
+              <span className="text-[11px] text-muted">Estándares orientativos, no un baremo oficial.</span>
+            </Card>
+          </>
+        )
+      })()}
 
       {registros.length > 0 && (
         <>
@@ -214,6 +248,7 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
                 </span>
                 <span className="text-sm font-semibold">
                   {r.valor} {u(r.nivel, r.valor)}
+                  {r.lastre ? <span className="text-accent-soft"> +{r.lastre} kg</span> : null}
                 </span>
               </div>
             ))}

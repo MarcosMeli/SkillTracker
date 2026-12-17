@@ -70,12 +70,13 @@ export function useEstado(): Estado {
 }
 
 /** Registra una marca: guarda en el historial y sube el nivel/valor si mejora. */
-export function registrar(skillId: string, nivel: number, valor: number, opts: { test?: boolean } = {}) {
+export function registrar(skillId: string, nivel: number, valor: number, opts: { test?: boolean; lastre?: number } = {}) {
   const fecha = ahora()
   const prev = estado.marcas[skillId]
   const mejora = !prev || nivel > prev.nivel || (nivel === prev.nivel && valor >= prev.valor)
   const r: Registro = { id: uid(), skillId, nivel, valor, fecha }
   if (opts.test) r.test = true
+  if (opts.lastre) r.lastre = opts.lastre
   setEstado({
     ...estado,
     marcas: mejora ? { ...estado.marcas, [skillId]: { nivel, valor, fecha } } : estado.marcas,
@@ -91,7 +92,8 @@ export function diaDe(iso: string | Date): string {
 }
 
 export function guardarNota(dia: string, nota: NotaSesion) {
-  setEstado({ ...estado, notas: { ...(estado.notas ?? {}), [dia]: nota }, actualizado: ahora() })
+  const fecha = ahora()
+  setEstado({ ...estado, notas: { ...(estado.notas ?? {}), [dia]: { ...nota, fecha } }, actualizado: fecha })
 }
 
 export function guardarLogros(nuevos: Record<string, string>) {
@@ -106,13 +108,17 @@ export function guardarRecordatorio(r: Recordatorio | undefined) {
 export function fijarNivel(skillId: string, nivel: number) {
   const fecha = ahora()
   const marcas = { ...estado.marcas }
-  if (nivel < 0) delete marcas[skillId]
-  else marcas[skillId] = { nivel, valor: marcas[skillId]?.nivel === nivel ? marcas[skillId].valor : 0, fecha }
-  setEstado({ ...estado, marcas, actualizado: fecha })
+  let borrados = estado.borrados
+  if (nivel < 0) {
+    delete marcas[skillId]
+    borrados = { ...(borrados ?? {}), ['m:' + skillId]: fecha }
+  } else marcas[skillId] = { nivel, valor: marcas[skillId]?.nivel === nivel ? marcas[skillId].valor : 0, fecha }
+  setEstado({ ...estado, marcas, borrados, actualizado: fecha })
 }
 
 export function borrarRegistro(id: string) {
-  setEstado({ ...estado, historial: estado.historial.filter((r) => r.id !== id), actualizado: ahora() })
+  const fecha = ahora()
+  setEstado({ ...estado, historial: estado.historial.filter((r) => r.id !== id), borrados: { ...(estado.borrados ?? {}), ['r:' + id]: fecha }, actualizado: fecha })
 }
 
 export function reiniciar() {
@@ -129,4 +135,16 @@ export function importar(json: string) {
     throw new Error('Archivo no válido')
   }
   setEstado({ ...e, actualizado: ahora() })
+}
+
+export function registrarPeso(kg: number) {
+  const fecha = ahora()
+  const hoy = diaDe(fecha)
+  const pesos = (estado.pesos ?? []).filter((p) => diaDe(p.fecha) !== hoy)
+  setEstado({ ...estado, pesos: [...pesos, { fecha, kg }].sort((a, b) => a.fecha.localeCompare(b.fecha)), actualizado: fecha })
+}
+
+export function pesoActual(e: Estado = estado): number | undefined {
+  const p = e.pesos ?? []
+  return p.length ? p[p.length - 1].kg : undefined
 }
