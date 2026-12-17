@@ -4,10 +4,10 @@ import Body from '../components/Body'
 import { IconChevron, IconTrash } from '../components/Icons'
 import Ring, { Bar } from '../components/Ring'
 import { Card, Header, SectionTitle, Screen, Segmented, fechaCorta } from '../components/ui'
-import { catalogo, getSkill, GRUPOS, metricaNivel, MUSCULO_NOMBRE, unidad } from '../lib/catalogo'
+import { catalogo, getSkill, GRUPOS, grupoDe, metricaNivel, MUSCULO_NOMBRE, unidad } from '../lib/catalogo'
 import { avanceSkill, listoParaAvanzar, porcentajePorGrupo, porcentajePorMusculo, porcentajeTotal, siguienteObjetivo } from '../lib/progreso'
 import { borrarRegistro, diaDe, useEstado } from '../lib/store'
-import { avisoSobrecarga, rachaDias, rachaSemanas, resumenSemanal, ZONAS } from '../lib/sesiones'
+import { avisoSobrecarga, rachaDias, rachaSemanas, resumenSemanal, SERIES_OBJETIVO, seriesAPct, volumenSemanal, ZONAS } from '../lib/sesiones'
 import { compartirImagen, imagenProgreso } from '../lib/compartir'
 import Calendario from '../components/Calendario'
 import NotaSheet from '../components/NotaSheet'
@@ -70,6 +70,13 @@ function Cuerpo({ nav }: { nav: Nav }) {
     }
   }
   const toggle = (g: GrupoId) => setSel((s) => (s === g ? null : g))
+  const [vista, setVista] = useState<'progreso' | 'semana'>('progreso')
+  const vol = useMemo(() => volumenSemanal(estado), [estado])
+  const semana = vista === 'semana'
+  const totalSeries = useMemo(() => estado.historial.filter((r) => Date.now() - new Date(r.fecha).getTime() < 7 * 86400000).length, [estado])
+  const pctSemana = useMemo(() => Object.fromEntries(GRUPOS.map((g) => [g.id, seriesAPct(vol[g.id])])) as Record<GrupoId, number>, [vol])
+  const descuidados = GRUPOS.filter((g) => vol[g.id] < SERIES_OBJETIVO.min)
+  const sugerida = (g: GrupoId) => catalogo.skills.find((sk) => avanceSkill(sk, estado) < 1 && sk.primarios.some((m) => grupoDe(m) === g))
 
   return (
     <>
@@ -79,10 +86,39 @@ function Cuerpo({ nav }: { nav: Nav }) {
           <span className="text-[13px] text-fg">{aviso.texto}</span>
         </div>
       )}
+      <div className="flex gap-1.5" role="tablist" aria-label="Vista del cuerpo">
+        {(
+          [
+            ['progreso', 'Desbloqueado'],
+            ['semana', 'Volumen esta semana'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={vista === id}
+            onClick={() => setVista(id)}
+            className={`h-8 rounded-full px-3 text-[13px] ${vista === id ? 'bg-accent font-semibold text-accent-ink' : 'bg-card text-muted'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <Card className="flex items-center gap-2 rounded-[20px] p-3.5">
         <div ref={bodyRef}>
-          <Body pct={pg} width={170} seleccionado={sel} onSelect={toggle} />
+          <Body pct={semana ? pctSemana : pg} width={170} seleccionado={sel} onSelect={toggle} />
         </div>
+        {semana ? (
+          <div className="flex flex-1 flex-col items-center gap-1.5 text-center">
+            <span className="text-[44px] leading-none font-bold">{totalSeries}</span>
+            <span className="text-[13px] text-muted">
+              series en
+              <br />
+              los últimos 7 días
+            </span>
+            <span className="mt-1 text-[11px] text-muted">Más color = más series. Pleno a partir de {SERIES_OBJETIVO.max}.</span>
+          </div>
+        ) : (
         <div className="flex flex-1 flex-col items-center gap-2.5">
           <Ring pct={total} />
           <span className="text-center text-[13px] text-muted">
@@ -94,6 +130,7 @@ function Cuerpo({ nav }: { nav: Nav }) {
             {compartiendo ? 'Generando…' : 'Compartir'}
           </button>
         </div>
+        )}
       </Card>
 
       <div className="grid grid-cols-3 gap-2">
@@ -105,12 +142,48 @@ function Cuerpo({ nav }: { nav: Nav }) {
             className={`flex flex-col gap-0.5 rounded-[14px] px-3 py-2.5 text-left transition-colors ${sel === g.id ? 'bg-card-2 ring-1 ring-accent' : 'bg-card'}`}
           >
             <span className="text-xs text-muted">{g.nombre}</span>
-            <span className="text-lg font-bold">{pg[g.id]}%</span>
+            {semana ? (
+              <span className="flex items-baseline gap-1">
+                <span className="text-lg font-bold">{vol[g.id]}</span>
+                <span className={`text-[11px] ${vol[g.id] < SERIES_OBJETIVO.min ? 'text-red-300' : vol[g.id] > SERIES_OBJETIVO.max ? 'text-accent-soft' : 'text-muted'}`}>
+                  {vol[g.id] < SERIES_OBJETIVO.min ? 'poco' : vol[g.id] > SERIES_OBJETIVO.max ? 'mucho' : 'series'}
+                </span>
+              </span>
+            ) : (
+              <span className="text-lg font-bold">{pg[g.id]}%</span>
+            )}
           </button>
         ))}
       </div>
 
-      {sel && (
+      {semana && (
+        <Card className="anim-fade flex flex-col gap-2 p-3.5">
+          <span className="text-xs font-semibold tracking-wide text-muted uppercase">
+            {descuidados.length ? 'Descuidados esta semana' : 'Volumen equilibrado'}
+          </span>
+          {descuidados.length === 0 && <span className="text-[13px]">Todos los grupos tienen al menos {SERIES_OBJETIVO.min} series esta semana. ¡Bien repartido!</span>}
+          {descuidados.map((g) => {
+            const sk = sugerida(g.id)
+            return (
+              <div key={g.id} className="flex items-center justify-between gap-2 text-[13px]">
+                <span>
+                  <b>{g.nombre}</b> <span className="text-muted">· {vol[g.id]} series</span>
+                </span>
+                {sk && (
+                  <button onClick={() => nav.abrirSkill(sk.id)} className="truncate text-accent">
+                    Prueba {sk.nombre}
+                  </button>
+                )}
+              </div>
+            )
+          })}
+          <span className="text-[11px] text-muted">
+            Cada registro cuenta como una serie: 1 para los grupos principales de la skill y 0,5 para los secundarios. Referencia orientativa: {SERIES_OBJETIVO.min}-{SERIES_OBJETIVO.max} series por grupo y semana.
+          </span>
+        </Card>
+      )}
+
+      {sel && !semana && (
         <Card className="anim-fade flex flex-col gap-2.5 p-3.5">
           <span className="text-xs font-semibold tracking-wide text-muted uppercase">Músculos · {GRUPOS.find((g) => g.id === sel)?.nombre}</span>
           {catalogo.musculos[sel].filter((m) => pm[m] !== undefined).map((m) => (

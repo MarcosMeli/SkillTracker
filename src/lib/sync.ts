@@ -67,10 +67,21 @@ async function sincronizar(): Promise<void> {
     ultimaSync = new Date().toISOString()
     localStorage.setItem(KEY_ULT, ultimaSync)
     setStatus('ok')
+    trasSync.forEach((f) => f())
   })().finally(() => {
     enCurso = null
   })
   return enCurso
+}
+
+const trasSync = new Set<() => void>()
+/** Se llama tras cada sincronización correcta (p. ej. para refrescar el perfil de amigos). */
+export function onTrasSync(fn: () => void) {
+  trasSync.add(fn)
+}
+
+export function usuarioId(): string | null {
+  return session?.user.id ?? null
 }
 
 export function iniciarSync() {

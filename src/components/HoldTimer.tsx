@@ -12,13 +12,13 @@ type Fase = 'listo' | 'cuenta' | 'hold' | 'fin'
  * Cronómetro de holds manos libres: cuenta atrás con voz, cuenta los segundos en voz alta,
  * pitido al llegar a la meta. Con la cámara, empieza y para solo según tu postura.
  */
-export default function HoldTimer({ skillId, nivel, onClose }: { skillId: string; nivel: number; onClose: () => void }) {
+export default function HoldTimer({ skillId, nivel, onClose, inicialCamara = false }: { skillId: string; nivel: number; onClose: () => void; inicialCamara?: boolean }) {
   const s = getSkill(skillId)!
   const meta = guiaDe(skillId, nivel)?.meta ?? s.objetivo
   const [fase, setFase] = useState<Fase>('listo')
   const [cuenta, setCuenta] = useState(3)
   const [seg, setSeg] = useState(0)
-  const [camara, setCamara] = useState(false)
+  const [camara, setCamara] = useState(() => inicialCamara && soportaPose(skillId))
   const [camEstado, setCamEstado] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [enPos, setEnPos] = useState(false)
@@ -206,7 +206,14 @@ export default function HoldTimer({ skillId, nivel, onClose }: { skillId: string
                 {camara ? 'Usar sin cámara' : 'Usar cámara (detecta la postura)'}
               </button>
             )}
-            {camara && <span className="text-center text-xs text-muted">Apoya el móvil de forma que se te vea de perfil y entero. Empieza solo al detectar la posición. El vídeo no sale del móvil.</span>}
+            {camara && (
+              <ol className="m-0 flex list-decimal flex-col gap-1 rounded-2xl bg-card px-4 py-3 pl-8 text-[13px] text-muted">
+                <li>Apoya el móvil a 2-3 m, a la altura de la cadera, con la cámara frontal mirando hacia ti.</li>
+                <li>Ponte <b className="text-fg">de perfil</b> y comprueba que se te ve entero, de la cabeza a los pies.</li>
+                <li>Entra en la posición: el cronómetro arranca solo y para al salir. Avisa con un pitido si se te cae la cadera o doblas los codos.</li>
+                <li>El vídeo se analiza en el móvil y no se guarda ni se sube.</li>
+              </ol>
+            )}
           </>
         )}
         {fase === 'fin' && (

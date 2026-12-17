@@ -10,6 +10,9 @@ import HoldTimer from './components/HoldTimer'
 import { getEstado } from './lib/store'
 import { metricaNivel, getSkill } from './lib/catalogo'
 import Perfil from './screens/Perfil'
+import Amigos from './screens/Amigos'
+import VideoComparar from './components/VideoComparar'
+import { useTema } from './lib/tema'
 
 export type Tab = 'progreso' | 'skills' | 'rutina' | 'perfil'
 
@@ -17,6 +20,10 @@ export interface Nav {
   abrirSkill: (id: string) => void
   registrar: (skillId?: string, nivel?: number) => void
   irA: (t: Tab) => void
+  /** cronómetro de holds; con camara=true abre directamente la detección de postura */
+  hold: (skillId: string, nivel: number, camara?: boolean) => void
+  comparar: (skillId?: string, nivel?: number) => void
+  amigos: () => void
 }
 
 // Accesos rápidos (atajos del icono de la app): ?accion=registrar | hold, ?tab=rutina
@@ -39,19 +46,29 @@ export default function App() {
   const [tab, setTab] = useState<Tab>(['progreso', 'skills', 'rutina', 'perfil'].includes(tabInicial) ? tabInicial : 'progreso')
   const [skillId, setSkillId] = useState<string | null>(null)
   const [sheet, setSheet] = useState<{ skillId?: string; nivel?: number } | null>(accion === 'registrar' ? {} : null)
-  const [hold, setHold] = useState<{ skillId: string; nivel: number } | null>(accion === 'hold' ? holdReciente : null)
+  const [hold, setHold] = useState<{ skillId: string; nivel: number; camara?: boolean } | null>(accion === 'hold' ? holdReciente : null)
+  const [video, setVideo] = useState<{ skillId?: string; nivel?: number } | null>(null)
+  const [amigos, setAmigos] = useState(false)
+  useTema()
 
   const mainRef = useRef<HTMLElement>(null)
   useEffect(() => {
     mainRef.current?.scrollTo(0, 0)
-  }, [tab, skillId])
+  }, [tab, skillId, amigos])
 
   const nav: Nav = {
     abrirSkill: (id) => setSkillId(id),
     registrar: (id, nivel) => setSheet({ skillId: id, nivel }),
     irA: (t) => {
       setSkillId(null)
+      setAmigos(false)
       setTab(t)
+    },
+    hold: (id, nivel, camara) => setHold({ skillId: id, nivel, camara }),
+    comparar: (id, nivel) => setVideo({ skillId: id, nivel }),
+    amigos: () => {
+      setSkillId(null)
+      setAmigos(true)
     },
   }
 
@@ -60,6 +77,8 @@ export default function App() {
       <main ref={mainRef} className="no-scrollbar flex-1 overflow-y-auto">
         {skillId ? (
           <SkillDetalle key={skillId} id={skillId} nav={nav} onBack={() => setSkillId(null)} />
+        ) : amigos ? (
+          <Amigos nav={nav} onBack={() => setAmigos(false)} />
         ) : tab === 'progreso' ? (
           <Progreso nav={nav} />
         ) : tab === 'skills' ? (
@@ -67,12 +86,12 @@ export default function App() {
         ) : tab === 'rutina' ? (
           <Rutina nav={nav} />
         ) : (
-          <Perfil />
+          <Perfil nav={nav} />
         )}
       </main>
 
       <nav aria-label="Principal" className="pb-safe flex h-[76px] shrink-0 items-center justify-around border-t border-line bg-bar">
-        <TabBtn label="Progreso" activo={!skillId && tab === 'progreso'} onClick={() => nav.irA('progreso')}><IconProgreso /></TabBtn>
+        <TabBtn label="Progreso" activo={!skillId && !amigos && tab === 'progreso'} onClick={() => nav.irA('progreso')}><IconProgreso /></TabBtn>
         <TabBtn label="Skills" activo={!!skillId || tab === 'skills'} onClick={() => nav.irA('skills')}><IconSkills /></TabBtn>
         <button
           aria-label="Registrar marca"
@@ -81,12 +100,13 @@ export default function App() {
         >
           <IconMas />
         </button>
-        <TabBtn label="Entrenar" activo={!skillId && tab === 'rutina'} onClick={() => nav.irA('rutina')}><IconFuerza /></TabBtn>
-        <TabBtn label="Perfil" activo={!skillId && tab === 'perfil'} onClick={() => nav.irA('perfil')}><IconPerfil /></TabBtn>
+        <TabBtn label="Entrenar" activo={!skillId && !amigos && tab === 'rutina'} onClick={() => nav.irA('rutina')}><IconFuerza /></TabBtn>
+        <TabBtn label="Perfil" activo={!skillId && (amigos || tab === 'perfil')} onClick={() => nav.irA('perfil')}><IconPerfil /></TabBtn>
       </nav>
 
       {sheet && <Registrar inicial={sheet} onClose={() => setSheet(null)} />}
-      {hold && <HoldTimer skillId={hold.skillId} nivel={hold.nivel} onClose={() => setHold(null)} />}
+      {hold && <HoldTimer skillId={hold.skillId} nivel={hold.nivel} inicialCamara={hold.camara} onClose={() => setHold(null)} />}
+      {video && <VideoComparar skillId={video.skillId} nivel={video.nivel} onClose={() => setVideo(null)} />}
       <LogroToast />
     </div>
   )

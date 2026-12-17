@@ -26,6 +26,12 @@ PWA para trackear las skills de calistenia que vas desbloqueando, sus progresion
 - **Peso corporal y lastre**: fuerza relativa (1RM estimado / peso) en dominadas, fondos y muscle-up.
 - **Tu nivel**: principiante / intermedio / avanzado / élite por skill (estándares orientativos).
 - **Sincronización offline**: cola de cambios pendientes y fusión entre dispositivos (historial unido, gana la edición más reciente de cada marca o nota).
+- **Volumen semanal**: el diagrama del cuerpo se colorea con las series de los últimos 7 días por grupo y marca los grupos descuidados.
+- **Semana de descarga automática**: si el RPE medio es alto, se repiten molestias o llevas 6+ semanas sin parar, propone 7 días con la mitad de series y ~70% de la meta.
+- **Comparar técnica**: tu vídeo y una referencia lado a lado o apilados, sincronizados, a 0,25×/0,5×/1×, cuadro a cuadro y con desfase para alinear. Los vídeos no salen del dispositivo.
+- **Amigos y retos**: perfil opcional con código de 6 letras; sigue el progreso de un compañero y retaos a una progresión antes de una fecha (requiere `supabase/amigos.sql`).
+- **Salud y otras apps**: “Enviar a Salud” con un atajo de iOS, exportar sesiones en TCX (Strava → Health Connect) o CSV.
+- **Colores**: 7 temas, incluido dorado sobre negro.
 - **Accesos rápidos**: mantén pulsado el icono de la app instalada (Registrar serie, Cronómetro, Rutina).
 - **Perfil**: sincronización opcional con Supabase (enlace mágico por email), exportar/importar JSON, volver al perfil inicial.
 
@@ -59,6 +65,7 @@ Stack: React 19 + Vite + TypeScript + Tailwind v4 + vite-plugin-pwa. Supabase (`
 4. **Project Settings → API**: copia *Project URL* y la clave *anon public*.
 5. En local: copia `.env.example` a `.env` y pega los dos valores. En el deploy: ponlos como variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (en Vercel: *Environment Variables*; en GitHub Pages: *Settings → Secrets and variables → Actions* (como *secret* o *variable*)).
 6. Abre la app → **Perfil** → pon tu email → abre el enlace en cada dispositivo.
+7. (Opcional, modo amigos) ejecuta también [`supabase/amigos.sql`](supabase/amigos.sql): perfiles públicos solo visibles para tus amigos, amistades por código y retos, todo con RLS.
 
 La clave *anon* es pública por diseño; la seguridad la dan las políticas RLS del SQL.
 

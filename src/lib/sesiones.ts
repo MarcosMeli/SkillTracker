@@ -1,5 +1,6 @@
 import { diaDe } from './store'
-import type { Estado, Zona } from './types'
+import { getSkill, grupoDe } from './catalogo'
+import type { Estado, GrupoId, Zona } from './types'
 
 export const ZONAS: { id: Zona; nombre: string }[] = [
   { id: 'hombros', nombre: 'Hombros' },
@@ -126,4 +127,95 @@ export function avisoSobrecarga(e: Estado, hoy = new Date()): Aviso | null {
     return { titulo: 'Esfuerzo muy alto seguido', texto: 'Tus 3 últimas sesiones fueron RPE 9-10. Plantéate una sesión suave o un día de descanso.' }
   }
   return null
+}
+
+/** Rango orientativo de series semanales por grupo muscular. */
+export const SERIES_OBJETIVO = { min: 6, max: 20 }
+
+/**
+ * Volumen de los últimos 7 días por grupo: cada registro cuenta como una serie;
+ * suma 1 a los grupos de músculos principales y 0,5 a los secundarios (sin contar doble).
+ */
+export function volumenSemanal(e: Estado, hoy = new Date()): Record<GrupoId, number> {
+  const desde = restarDias(hoy, 6)
+  desde.setHours(0, 0, 0, 0)
+  const v: Record<GrupoId, number> = { espalda: 0, hombros: 0, pecho: 0, brazos: 0, core: 0, piernas: 0 }
+  for (const r of e.historial) {
+    if (new Date(r.fecha) < desde) continue
+    const s = getSkill(r.skillId)
+    if (!s) continue
+    const peso: Partial<Record<GrupoId, number>> = {}
+    for (const m of s.secundarios) {
+      const g = grupoDe(m)
+      if (g) peso[g] = Math.max(peso[g] ?? 0, 0.5)
+    }
+    for (const m of s.primarios) {
+      const g = grupoDe(m)
+      if (g) peso[g] = 1
+    }
+    for (const [g, p] of Object.entries(peso)) v[g as GrupoId] += p!
+  }
+  for (const g of Object.keys(v) as GrupoId[]) v[g] = Math.round(v[g] * 2) / 2
+  return v
+}
+
+/** Pasa series a la escala de colorPct (0 → gris, SERIES_OBJETIVO.max → color pleno). */
+export function seriesAPct(series: number): number {
+  return series <= 0 ? 0 : Math.min(62.5, (series / SERIES_OBJETIVO.max) * 62.5)
+}
+
+export interface SugerenciaDeload {
+  motivo: string
+  detalle: string
+}
+
+const KEY_NO_DELOAD = 'skilltracker:deloadDescartado'
+
+export function descartarDeload() {
+  localStorage.setItem(KEY_NO_DELOAD, diaDe(new Date()))
+}
+
+/** ¿Hay una semana de descarga activa hoy? */
+export function deloadActivo(e: Estado, hoy = new Date()): boolean {
+  const d = e.deload
+  if (!d || d.cancelado) return false
+  const h = diaDe(hoy)
+  return d.desde <= h && h <= d.hasta
+}
+
+/**
+ * Propone una semana de descarga si:
+ *  - la media de RPE de las 3 últimas sesiones anotadas es ≥ 8,5, o
+ *  - anotaste molestias en 3+ días de los últimos 10, o
+ *  - llevas 6+ semanas seguidas entrenando sin descargar.
+ * No vuelve a proponer si hubo una descarga en los últimos 21 días o la descartaste hace < 7 días.
+ */
+export function sugerirDeload(e: Estado, hoy = new Date()): SugerenciaDeload | null {
+  if (deloadActivo(e, hoy)) return null
+  if (e.deload && !e.deload.cancelado && diaDe(restarDias(hoy, 21)) <= e.deload.hasta) return null
+  const desc = localStorage.getItem(KEY_NO_DELOAD)
+  if (desc && desc >= diaDe(restarDias(hoy, 7))) return null
+  const notas = e.notas ?? {}
+  const dias = Object.keys(notas).sort().reverse()
+  const rpes = dias
+    .map((d) => notas[d].rpe)
+    .filter((x): x is number => typeof x === 'number')
+    .slice(0, 3)
+  if (rpes.length === 3) {
+    const media = rpes.reduce((a, b) => a + b, 0) / 3
+    if (media >= 8.5)
+      return { motivo: 'Esfuerzo alto acumulado', detalle: `Tus 3 últimas sesiones promedian RPE ${media.toFixed(1)}. Una semana más suave te ayuda a recuperar y volver más fuerte.` }
+  }
+  const limite = diaDe(restarDias(hoy, 9))
+  const conMolestias = dias.filter((d) => d >= limite && notas[d].molestias.length > 0).length
+  if (conMolestias >= 3) return { motivo: 'Molestias repetidas', detalle: `Anotaste molestias en ${conMolestias} de los últimos 10 días. Bajar la carga una semana suele ser lo más rápido para que se vayan.` }
+  const sem = rachaSemanas(e, 2, hoy)
+  if (sem >= 6) return { motivo: `${sem} semanas seguidas`, detalle: 'Llevas más de 6 semanas entrenando sin descargar. Una semana suave cada 6-8 semanas ayuda a consolidar.' }
+  return null
+}
+
+/** Ajuste de un bloque de la rutina durante la descarga: mitad de series y ~70% de la meta. */
+export function ajustarDeload(series: number, meta: number, metrica: 'reps' | 'segundos') {
+  const m = Math.max(1, Math.round(meta * 0.7))
+  return { series: Math.max(2, Math.round(series / 2)), meta: metrica === 'segundos' ? Math.max(5, Math.round(m / 5) * 5) : m }
 }

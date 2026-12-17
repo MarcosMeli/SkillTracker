@@ -1,11 +1,15 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import type { Nav } from '../App'
+import { IconChevron } from '../components/Icons'
+import { TEMAS, getTema } from '../lib/tema'
+import { csv, descargar as descargarArchivo, NOMBRE_ATAJO, sesiones, tcx, urlAtajo } from '../lib/salud'
 import { Card, Header, Screen, SectionTitle } from '../components/ui'
-import { exportar, guardarRecordatorio, importar, pesoActual, registrarPeso, reiniciar, useEstado } from '../lib/store'
-import { fuerzaRelativa } from '../lib/fuerza'
+import { exportar, guardarCuerpo, guardarRecordatorio, guardarTema, importar, pesoActual, registrarPeso, reiniciar, useEstado } from '../lib/store'
+import { COMPOSICIONES, fuerzaRelativa, imc, masaMagra } from '../lib/fuerza'
 import { icsRecordatorio } from '../lib/ics'
 import { cerrarSesion, enviarMagicLink, useSync } from '../lib/sync'
 
-export default function Perfil() {
+export default function Perfil({ nav }: { nav: Nav }) {
   const sync = useSync()
   const [email, setEmail] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
@@ -15,6 +19,13 @@ export default function Perfil() {
   const [peso, setPeso] = useState(String(pesoActual(estado) ?? ''))
   const fr = fuerzaRelativa(estado)
   const pesos = estado.pesos ?? []
+  const [altura, setAltura] = useState(String(estado.cuerpo?.alturaCm ?? ''))
+  const kgActual = pesoActual(estado)
+  const vImc = imc(kgActual, estado.cuerpo?.alturaCm)
+  const magra = masaMagra(kgActual, estado.cuerpo?.composicion)
+  const ses = useMemo(() => sesiones(estado), [estado])
+  const [ayudaSalud, setAyudaSalud] = useState(false)
+  const tema = getTema(estado.tema)
   const toggleDia = (d: number) => setDias((x) => (x.includes(d) ? x.filter((y) => y !== d) : [...x, d].sort()))
   const descargarIcs = () => {
     if (dias.length === 0) return
@@ -128,6 +139,76 @@ export default function Perfil() {
         )}
       </Card>
 
+      <button onClick={nav.amigos} className="flex items-center gap-3 rounded-2xl bg-card px-3.5 py-3 text-left">
+        <span className="flex flex-1 flex-col">
+          <span className="text-[15px] font-semibold">Amigos y retos</span>
+          <span className="text-xs text-muted">Sigue el progreso de tu compañero y retaos a una skill</span>
+        </span>
+        <IconChevron className="text-muted" />
+      </button>
+
+      <SectionTitle>Tu cuerpo</SectionTitle>
+      <Card className="flex flex-col gap-3 p-3.5">
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const cm = Number(altura.replace(',', '.'))
+            if (cm > 100 && cm < 250) guardarCuerpo({ alturaCm: Math.round(cm) })
+          }}
+        >
+          <label className="flex flex-1 items-center gap-2 rounded-xl bg-card-2 px-3">
+            <span className="sr-only">Altura en cm</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={altura}
+              onChange={(e) => setAltura(e.target.value)}
+              placeholder="Tu altura"
+              className="h-11 w-full bg-transparent text-[15px] text-fg outline-none"
+            />
+            <span className="text-sm text-muted">cm</span>
+          </label>
+          <button className="h-11 rounded-xl bg-card-2 px-4 text-sm font-semibold">Guardar</button>
+        </form>
+        <span className="text-xs text-muted">¿Cómo te ves en el espejo?</span>
+        <div className="grid grid-cols-3 gap-2">
+          {COMPOSICIONES.map((c) => {
+            const on = estado.cuerpo?.composicion === c.id
+            return (
+              <button
+                key={c.id}
+                onClick={() => guardarCuerpo({ composicion: c.id })}
+                aria-pressed={on}
+                className={`flex flex-col items-center gap-0.5 rounded-xl px-1.5 py-2.5 text-center ${on ? 'bg-accent text-accent-ink' : 'bg-card-2'}`}
+              >
+                <span className="text-xl" aria-hidden>
+                  {c.emoji}
+                </span>
+                <span className="text-[13px] font-semibold">{c.nombre}</span>
+                <span className={`text-[10px] leading-tight ${on ? 'text-accent-ink/80' : 'text-muted'}`}>{c.desc}</span>
+              </button>
+            )
+          })}
+        </div>
+        {(vImc || magra) && (
+          <span className="text-xs text-muted">
+            {vImc && (
+              <>
+                IMC <b className="text-fg">{vImc.toFixed(1)}</b>
+              </>
+            )}
+            {vImc && magra && ' · '}
+            {magra && (
+              <>
+                masa magra estimada <b className="text-fg">{magra.toFixed(0)} kg</b>
+              </>
+            )}
+          </span>
+        )}
+        <span className="text-[11px] text-muted">Con tu peso, altura y tipo de cuerpo estimaremos cuántos kg mueves en cada ejercicio (próximamente).</span>
+      </Card>
+
       <SectionTitle>Peso corporal y fuerza relativa</SectionTitle>
       <Card className="flex flex-col gap-3 p-3.5">
         <form
@@ -198,6 +279,79 @@ export default function Perfil() {
           Añadir al calendario del móvil
         </button>
         <span className="text-xs text-muted">Crea un evento semanal con aviso en tu calendario (iPhone, Android o Google Calendar), que te recuerda entrenar aunque la app esté cerrada.</span>
+      </Card>
+
+      <SectionTitle>Color de la app</SectionTitle>
+      <Card className="flex flex-col gap-3 p-3.5">
+        <div className="grid grid-cols-7 gap-2">
+          {TEMAS.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => guardarTema(t.id)}
+              aria-pressed={tema.id === t.id}
+              aria-label={`Tema ${t.nombre}`}
+              title={t.nombre}
+              className={`flex aspect-square items-center justify-center rounded-full ${tema.id === t.id ? 'ring-2 ring-fg ring-offset-2 ring-offset-card' : ''}`}
+              style={{ background: t.fondos ? `radial-gradient(circle at 35% 30%, ${t.suave}, ${t.acento} 55%, #000 120%)` : t.acento }}
+            />
+          ))}
+        </div>
+        <span className="text-xs text-muted">
+          <b className="text-fg">{tema.nombre}</b>
+          {tema.fondos ? ': dorado sobre negro puro, como los badges.' : '. Se guarda en tu perfil y se sincroniza entre dispositivos.'}
+        </span>
+      </Card>
+
+      <SectionTitle>Salud y otras apps</SectionTitle>
+      <Card className="flex flex-col gap-3 p-3.5">
+        {ses[0] ? (
+          <div className="flex items-center justify-between text-sm">
+            <span className="flex flex-col">
+              <span>Última sesión · {new Date(ses[0].dia + 'T12:00').toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+              <span className="text-xs text-muted">
+                {ses[0].minutos} min · {ses[0].series} series
+              </span>
+            </span>
+            <a href={urlAtajo(ses[0])} className="flex h-9 items-center rounded-full bg-accent px-3.5 text-[13px] font-semibold text-accent-ink">
+              Enviar a Salud
+            </a>
+          </div>
+        ) : (
+          <span className="text-xs text-muted">Cuando registres series aparecerán aquí tus sesiones.</span>
+        )}
+        <div className="flex gap-2">
+          <button
+            disabled={!ses.length}
+            onClick={() => descargarArchivo('sesiones-calistenia.tcx', tcx(ses), 'application/vnd.garmin.tcx+xml')}
+            className="h-10 flex-1 rounded-xl bg-card-2 text-[13px] font-semibold disabled:opacity-40"
+          >
+            Descargar TCX
+          </button>
+          <button
+            disabled={!ses.length}
+            onClick={() => descargarArchivo('sesiones-calistenia.csv', csv(ses), 'text/csv')}
+            className="h-10 flex-1 rounded-xl bg-card-2 text-[13px] font-semibold disabled:opacity-40"
+          >
+            Descargar CSV
+          </button>
+        </div>
+        <button onClick={() => setAyudaSalud((x) => !x)} className="self-start text-xs text-accent" aria-expanded={ayudaSalud}>
+          {ayudaSalud ? 'Ocultar cómo funciona' : 'Cómo funciona con Apple Salud y Android'}
+        </button>
+        {ayudaSalud && (
+          <div className="anim-fade flex flex-col gap-2 text-xs leading-relaxed text-muted">
+            <span>
+              Una web (PWA) no puede escribir directamente en Apple Salud ni en Health Connect: esas APIs solo existen para apps nativas. Por eso usamos atajos y archivos.
+            </span>
+            <span>
+              <b className="text-fg">iPhone (una vez):</b> app Atajos › + › añade la acción <i>Registrar entreno</i> (Log Workout) de Salud › tipo <i>Entrenamiento de fuerza funcional</i>, duración = <i>Entrada del atajo</i> en minutos › llama al atajo <b className="text-fg">“{NOMBRE_ATAJO}”</b>. Desde entonces, “Enviar a Salud” lo abre con la duración de la sesión.
+            </span>
+            <span>
+              <b className="text-fg">Android:</b> Google Fit dejó de aceptar apps nuevas y Health Connect no tiene API web. Lo más práctico: sube el TCX a Strava (web › Subir actividad › Archivo); si tienes Strava conectado a Health Connect, pasa de ahí.
+            </span>
+            <span>El CSV sirve para tu propia hoja de cálculo. La duración se estima desde el primer al último registro del día.</span>
+          </div>
+        )}
       </Card>
 
       <SectionTitle>Accesos rápidos</SectionTitle>

@@ -1,3 +1,5 @@
+import { getEstado } from './store'
+import { getTema } from './tema'
 import { colorPct } from '../components/Body'
 import { GRUPOS } from './catalogo'
 import type { GrupoId } from './types'
@@ -10,7 +12,8 @@ export async function imagenProgreso(svgBody: SVGSVGElement, pct: Record<GrupoId
   c.width = W
   c.height = H
   const ctx = c.getContext('2d')!
-  ctx.fillStyle = '#0F1012'
+  const tema = getTema(getEstado().tema)
+  ctx.fillStyle = tema.fondos?.bg ?? '#0F1012'
   ctx.fillRect(0, 0, W, H)
 
   const font = (w: number, s: number) => `${w} ${s}px Inter, system-ui, sans-serif`
@@ -42,11 +45,11 @@ export async function imagenProgreso(svgBody: SVGSVGElement, pct: Record<GrupoId
   const cy = 480
   const r = 150
   ctx.lineWidth = 34
-  ctx.strokeStyle = '#2E2F35'
+  ctx.strokeStyle = tema.fondos?.track ?? '#2E2F35'
   ctx.beginPath()
   ctx.arc(cx, cy, r, 0, Math.PI * 2)
   ctx.stroke()
-  ctx.strokeStyle = '#FF8A33'
+  ctx.strokeStyle = tema.acento
   ctx.lineCap = 'round'
   ctx.beginPath()
   ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * total) / 100)
@@ -66,7 +69,7 @@ export async function imagenProgreso(svgBody: SVGSVGElement, pct: Record<GrupoId
   GRUPOS.forEach((g, i) => {
     const x = 72 + (i % 3) * (cw + 24)
     const y = top + Math.floor(i / 3) * 170
-    ctx.fillStyle = '#1C1D21'
+    ctx.fillStyle = tema.fondos?.card ?? '#1C1D21'
     ctx.beginPath()
     ctx.roundRect(x, y, cw, 146, 28)
     ctx.fill()

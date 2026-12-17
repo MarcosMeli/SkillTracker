@@ -59,6 +59,24 @@ export interface Recordatorio {
   hora: string // HH:MM
 }
 
+/** Semana de descarga: menos series y menos intensidad hasta `hasta` (YYYY-MM-DD, incluido). */
+export interface Deload {
+  desde: string
+  hasta: string
+  motivo: string
+  /** true si se canceló antes de tiempo */
+  cancelado?: boolean
+}
+
+export type Composicion = 'fideo' | 'marcado' | 'musculado' | 'normalito' | 'regordete' | 'obeso'
+
+/** Datos corporales (para estimar la carga que mueves en cada ejercicio). */
+export interface Cuerpo {
+  alturaCm?: number
+  composicion?: Composicion
+  fecha: string
+}
+
 export interface Estado {
   version: 1
   marcas: Record<string, Marca>
@@ -71,4 +89,8 @@ export interface Estado {
   pesos?: Peso[]
   /** marcas de borrado para la sincronización: 'r:<registroId>' o 'm:<skillId>' -> fecha */
   borrados?: Record<string, string>
+  deload?: Deload
+  /** id del tema de color (ver lib/tema.ts) */
+  tema?: string
+  cuerpo?: Cuerpo
 }
