@@ -13,3 +13,7 @@ create policy "crear mi estado" on public.user_state
   for insert with check (auth.uid() = user_id);
 create policy "actualizar mi estado" on public.user_state
   for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Permisos para la API (algunos proyectos nuevos no los dan por defecto).
+grant usage on schema public to authenticated;
+grant select, insert, update on public.user_state to authenticated;
