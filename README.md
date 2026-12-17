@@ -1,0 +1,55 @@
+# SkillTracker · Calistenia
+
+PWA para trackear las skills de calistenia que vas desbloqueando, sus progresiones y tus marcas (reps o segundos), con el % de cada grupo muscular pintado sobre un diagrama del cuerpo. Dark mode, pensada para móvil y ordenador.
+
+<p>
+  <img src="docs/progreso.png" width="260" alt="Pantalla de progreso">
+  <img src="docs/skill.png" width="260" alt="Detalle de una skill">
+  <img src="docs/registrar.png" width="260" alt="Registrar marca">
+</p>
+
+## Qué hace
+
+- **Progreso**: diagrama del cuerpo (frente/espalda) cuyo color se intensifica con el %, anillo con el % total, % por grupo (toca un grupo para ver cada músculo), siguiente objetivo sugerido y últimas marcas. Pestañas Cuerpo / Skills / Historial.
+- **Skills**: catálogo de 20 skills con sus progresiones, filtrable por grupo. En el detalle tocas una progresión para marcarla como desbloqueada, ves músculos principales/secundarios y los ejercicios de fuerza para llegar.
+- **Registrar (+)**: skill, progresión y reps o segundos. Para holds (L-sit, dead hang, front lever…) tiene cronómetro.
+- **Fuerza**: ejercicios de base ordenados por cuántas skills pendientes ayudan a desbloquear.
+- **Perfil**: sincronización opcional con Supabase (enlace mágico por email), exportar/importar JSON, volver al perfil inicial.
+
+Funciona offline (service worker) y se puede instalar en la pantalla de inicio.
+
+## Cómo se calcula el %
+
+Para cada músculo: `Σ(peso · avance) / Σ(peso)` sobre todas las skills que lo trabajan.
+`avance` = nivel alcanzado / total de progresiones de la skill; `peso` = 1 si es músculo principal, 0,5 si es secundario. El % de un grupo (espalda, core, brazos, hombros, piernas, pecho) agrega todos sus músculos igual. Código en [`src/lib/progreso.ts`](src/lib/progreso.ts).
+
+## Datos
+
+- Catálogo: [`src/data/catalogo.json`](src/data/catalogo.json). Progresiones basadas en guías públicas de r/bodyweightfitness (no existe un dataset abierto de progresiones). Nombres de músculos compatibles con free-exercise-db (Unlicense) y react-body-highlighter.
+- Tus marcas: `localStorage` del navegador. Si configuras Supabase, además se sincronizan entre dispositivos (último cambio gana).
+
+## Desarrollo
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # genera dist/
+```
+
+Stack: React 19 + Vite + TypeScript + Tailwind v4 + vite-plugin-pwa. Supabase (`@supabase/supabase-js`) solo se activa si hay variables de entorno.
+
+## Sincronizar móvil y ordenador (Supabase)
+
+1. Crea un proyecto gratis en [supabase.com](https://supabase.com) → **New project**.
+2. **SQL Editor** → pega y ejecuta [`supabase/schema.sql`](supabase/schema.sql) (crea la tabla `user_state` con RLS).
+3. **Authentication → URL Configuration**: en *Site URL* y *Redirect URLs* añade la URL donde publiques la app (y `http://localhost:5173` para desarrollo).
+4. **Project Settings → API**: copia *Project URL* y la clave *anon public*.
+5. En local: copia `.env.example` a `.env` y pega los dos valores. En el deploy: ponlos como variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (en Vercel: *Environment Variables*; en GitHub Pages: *Settings → Secrets and variables → Actions → Variables*).
+6. Abre la app → **Perfil** → pon tu email → abre el enlace en cada dispositivo.
+
+La clave *anon* es pública por diseño; la seguridad la dan las políticas RLS del SQL.
+
+## Publicar
+
+- **Vercel**: importa el repo, framework *Vite*, sin más configuración.
+- **GitHub Pages**: *Settings → Pages → Source: GitHub Actions*. Cada push a `main` despliega con [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml).
