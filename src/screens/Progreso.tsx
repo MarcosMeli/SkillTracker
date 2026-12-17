@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { Nav } from '../App'
 import Body from '../components/Body'
 import { IconChevron, IconTrash } from '../components/Icons'
@@ -6,10 +6,16 @@ import Ring, { Bar } from '../components/Ring'
 import { Card, Header, SectionTitle, Screen, Segmented, fechaCorta } from '../components/ui'
 import { catalogo, getSkill, GRUPOS, metricaNivel, MUSCULO_NOMBRE, unidad } from '../lib/catalogo'
 import { avanceSkill, listoParaAvanzar, porcentajePorGrupo, porcentajePorMusculo, porcentajeTotal, siguienteObjetivo } from '../lib/progreso'
-import { borrarRegistro, useEstado } from '../lib/store'
+import { borrarRegistro, diaDe, useEstado } from '../lib/store'
+import { avisoSobrecarga, rachaDias, rachaSemanas, resumenSemanal, ZONAS } from '../lib/sesiones'
+import { compartirImagen, imagenProgreso } from '../lib/compartir'
+import Calendario from '../components/Calendario'
+import NotaSheet from '../components/NotaSheet'
+import Badge from '../components/Badge'
+import { LOGROS } from '../lib/logros'
 import type { GrupoId } from '../lib/types'
 
-type Seg = 'cuerpo' | 'skills' | 'historial'
+type Seg = 'cuerpo' | 'skills' | 'historial' | 'logros'
 
 export default function Progreso({ nav }: { nav: Nav }) {
   const [seg, setSeg] = useState<Seg>('cuerpo')
@@ -28,6 +34,7 @@ export default function Progreso({ nav }: { nav: Nav }) {
           { id: 'cuerpo', label: 'Cuerpo' },
           { id: 'skills', label: 'Skills' },
           { id: 'historial', label: 'Historial' },
+          { id: 'logros', label: 'Logros' },
         ]}
         valor={seg}
         onChange={setSeg}
@@ -35,6 +42,7 @@ export default function Progreso({ nav }: { nav: Nav }) {
       {seg === 'cuerpo' && <Cuerpo nav={nav} />}
       {seg === 'skills' && <MisSkills nav={nav} />}
       {seg === 'historial' && <Historial nav={nav} />}
+      {seg === 'logros' && <Logros />}
     </Screen>
   )
 }
@@ -46,13 +54,34 @@ function Cuerpo({ nav }: { nav: Nav }) {
   const total = useMemo(() => porcentajeTotal(estado), [estado])
   const obj = useMemo(() => siguienteObjetivo(estado), [estado])
   const [sel, setSel] = useState<GrupoId | null>(null)
+  const [compartiendo, setCompartiendo] = useState(false)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const aviso = useMemo(() => avisoSobrecarga(estado), [estado])
   const ultimas = estado.historial.slice(0, 4)
+  const compartir = async () => {
+    const svg = bodyRef.current?.querySelector('svg')
+    if (!svg) return
+    setCompartiendo(true)
+    try {
+      await compartirImagen(await imagenProgreso(svg, pg, total))
+    } finally {
+      setCompartiendo(false)
+    }
+  }
   const toggle = (g: GrupoId) => setSel((s) => (s === g ? null : g))
 
   return (
     <>
+      {aviso && (
+        <div className="flex flex-col gap-0.5 rounded-2xl border border-red-400/30 bg-red-400/10 px-3.5 py-3">
+          <span className="text-xs font-semibold text-red-300">AVISO · {aviso.titulo.toUpperCase()}</span>
+          <span className="text-[13px] text-fg">{aviso.texto}</span>
+        </div>
+      )}
       <Card className="flex items-center gap-2 rounded-[20px] p-3.5">
-        <Body pct={pg} width={170} seleccionado={sel} onSelect={toggle} />
+        <div ref={bodyRef}>
+          <Body pct={pg} width={170} seleccionado={sel} onSelect={toggle} />
+        </div>
         <div className="flex flex-1 flex-col items-center gap-2.5">
           <Ring pct={total} />
           <span className="text-center text-[13px] text-muted">
@@ -60,6 +89,9 @@ function Cuerpo({ nav }: { nav: Nav }) {
             <br />
             desbloqueado
           </span>
+          <button onClick={compartir} disabled={compartiendo} className="h-8 rounded-full bg-card-2 px-3 text-xs font-semibold text-fg disabled:opacity-50">
+            {compartiendo ? 'Generando…' : 'Compartir'}
+          </button>
         </div>
       </Card>
 
@@ -173,18 +205,50 @@ function MisSkills({ nav }: { nav: Nav }) {
 
 function Historial({ nav }: { nav: Nav }) {
   const estado = useEstado()
+  const [notaDia, setNotaDia] = useState<string | null>(null)
   const grupos = new Map<string, typeof estado.historial>()
   for (const r of estado.historial) {
-    const k = fechaCorta(r.fecha)
+    const k = diaDe(r.fecha)
     if (!grupos.has(k)) grupos.set(k, [])
     grupos.get(k)!.push(r)
   }
-  if (estado.historial.length === 0) return <p className="text-sm text-muted">Sin registros todavía.</p>
+  const racha = rachaDias(estado)
+  const semanas = rachaSemanas(estado)
   return (
     <div className="flex flex-col gap-3">
-      {[...grupos.entries()].map(([dia, rs]) => (
+      <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-col gap-0.5 rounded-[14px] bg-card px-3 py-2.5">
+          <span className="text-lg font-bold">{racha} {racha === 1 ? 'día' : 'días'}</span>
+          <span className="text-xs text-muted">de racha</span>
+        </div>
+        <div className="flex flex-col gap-0.5 rounded-[14px] bg-card px-3 py-2.5">
+          <span className="text-lg font-bold">{semanas} {semanas === 1 ? 'semana' : 'semanas'}</span>
+          <span className="text-xs text-muted">seguidas con 2+ entrenos</span>
+        </div>
+      </div>
+      <Calendario estado={estado} onDia={setNotaDia} />
+      {estado.historial.length === 0 && <p className="text-sm text-muted">Sin registros todavía.</p>}
+      {[...grupos.entries()].map(([dia, rs]) => {
+        const nota = estado.notas?.[dia]
+        return (
         <div key={dia} className="flex flex-col gap-1.5">
-          <span className="px-1 text-xs font-semibold text-muted uppercase">{dia}</span>
+          <div className="flex items-center justify-between px-1">
+            <span className="text-xs font-semibold text-muted uppercase">{fechaCorta(rs[0].fecha)}</span>
+            <button onClick={() => setNotaDia(dia)} className="h-7 text-xs text-accent">
+              {nota ? 'Editar notas' : 'Añadir notas'}
+            </button>
+          </div>
+          {nota && (
+            <div className="flex flex-wrap items-center gap-1.5 px-1 text-xs text-muted">
+              {nota.rpe && <span className="rounded-full bg-card-2 px-2 py-0.5 text-fg">RPE {nota.rpe}</span>}
+              {nota.molestias.map((z) => (
+                <span key={z} className="rounded-full bg-red-400/15 px-2 py-0.5 text-red-300">
+                  {ZONAS.find((x) => x.id === z)?.nombre}
+                </span>
+              ))}
+              {nota.texto && <span className="w-full">{nota.texto}</span>}
+            </div>
+          )}
           <Card className="flex flex-col">
             {rs.map((r, i) => {
               const s = getSkill(r.skillId)
@@ -206,7 +270,57 @@ function Historial({ nav }: { nav: Nav }) {
             })}
           </Card>
         </div>
-      ))}
+        )
+      })}
+      {notaDia && <NotaSheet dia={notaDia} onClose={() => setNotaDia(null)} />}
+    </div>
+  )
+}
+
+function Logros() {
+  const estado = useEstado()
+  const r = useMemo(() => resumenSemanal(estado), [estado])
+  const conseguidos = estado.logros ?? {}
+  const skills = LOGROS.filter((l) => l.tipo === 'skill')
+  const hitos = LOGROS.filter((l) => l.tipo === 'hito')
+  const n = (lista: typeof LOGROS) => lista.filter((l) => conseguidos[l.id]).length
+  const grid = (lista: typeof LOGROS) => (
+    <div className="grid grid-cols-3 gap-2">
+      {lista.map((l) => {
+        const ok = !!conseguidos[l.id]
+        const p = l.progreso(estado)
+        return (
+          <div key={l.id} className={`flex flex-col items-center gap-1 rounded-2xl p-2.5 text-center ${ok ? 'bg-black ring-1 ring-[#D4AF37]/40' : 'bg-card'}`}>
+            <Badge sigla={l.sigla} conseguido={ok} progreso={p} />
+            <span className={`text-[12px] leading-tight font-semibold ${ok ? 'text-[#E8C766]' : 'text-muted'}`}>{l.titulo}</span>
+            <span className="text-[10px] leading-tight text-muted">{ok ? new Date(conseguidos[l.id]).toLocaleDateString('es', { day: 'numeric', month: 'short' }) : `${Math.round(p * 100)}%`}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+  return (
+    <div className="flex flex-col gap-3.5">
+      <div className="flex flex-col gap-2.5 rounded-2xl bg-black p-3.5 ring-1 ring-[#D4AF37]/30">
+        <span className="text-xs font-semibold tracking-wide text-[#E8C766]">RESUMEN DE LA SEMANA</span>
+        <div className="grid grid-cols-4 gap-2 text-center">
+          {[
+            [r.dias, 'días'],
+            [r.registros, 'registros'],
+            [r.records, 'récords'],
+            [r.nivelesNuevos, 'niveles'],
+          ].map(([v, l]) => (
+            <div key={l as string} className="flex flex-col">
+              <span className="text-xl font-bold text-[#F5E3A1]">{v}</span>
+              <span className="text-[11px] text-muted">{l}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <SectionTitle derecha={<span className="text-sm text-muted">{n(skills)}/{skills.length}</span>}>Skills</SectionTitle>
+      {grid(skills)}
+      <SectionTitle derecha={<span className="text-sm text-muted">{n(hitos)}/{hitos.length}</span>}>Hitos</SectionTitle>
+      {grid(hitos)}
     </div>
   )
 }

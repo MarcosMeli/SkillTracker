@@ -32,6 +32,22 @@ export interface Registro {
   nivel: number
   valor: number
   fecha: string
+  /** true si viene de un test de nivel */
+  test?: boolean
+}
+
+export type Zona = 'hombros' | 'codos' | 'munecas' | 'espalda-baja' | 'rodillas'
+
+/** Nota de una sesión (un día de entreno), clave YYYY-MM-DD. */
+export interface NotaSesion {
+  rpe?: number
+  molestias: Zona[]
+  texto?: string
+}
+
+export interface Recordatorio {
+  dias: number[] // 0 = domingo … 6 = sábado
+  hora: string // HH:MM
 }
 
 export interface Estado {
@@ -39,4 +55,8 @@ export interface Estado {
   marcas: Record<string, Marca>
   historial: Registro[]
   actualizado: string
+  notas?: Record<string, NotaSesion>
+  /** logroId -> fecha en que se consiguió */
+  logros?: Record<string, string>
+  recordatorio?: Recordatorio
 }

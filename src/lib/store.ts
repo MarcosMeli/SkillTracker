@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { catalogo, getSkill } from './catalogo'
-import type { Estado, Registro } from './types'
+import type { Estado, NotaSesion, Recordatorio, Registro } from './types'
 
 const KEY = 'skilltracker:v1'
 const listeners = new Set<() => void>()
@@ -70,16 +70,36 @@ export function useEstado(): Estado {
 }
 
 /** Registra una marca: guarda en el historial y sube el nivel/valor si mejora. */
-export function registrar(skillId: string, nivel: number, valor: number) {
+export function registrar(skillId: string, nivel: number, valor: number, opts: { test?: boolean } = {}) {
   const fecha = ahora()
   const prev = estado.marcas[skillId]
   const mejora = !prev || nivel > prev.nivel || (nivel === prev.nivel && valor >= prev.valor)
+  const r: Registro = { id: uid(), skillId, nivel, valor, fecha }
+  if (opts.test) r.test = true
   setEstado({
     ...estado,
     marcas: mejora ? { ...estado.marcas, [skillId]: { nivel, valor, fecha } } : estado.marcas,
-    historial: [{ id: uid(), skillId, nivel, valor, fecha }, ...estado.historial],
+    historial: [r, ...estado.historial],
     actualizado: fecha,
   })
+}
+
+/** Clave de día local YYYY-MM-DD. */
+export function diaDe(iso: string | Date): string {
+  const d = typeof iso === 'string' ? new Date(iso) : iso
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+export function guardarNota(dia: string, nota: NotaSesion) {
+  setEstado({ ...estado, notas: { ...(estado.notas ?? {}), [dia]: nota }, actualizado: ahora() })
+}
+
+export function guardarLogros(nuevos: Record<string, string>) {
+  setEstado({ ...estado, logros: { ...(estado.logros ?? {}), ...nuevos }, actualizado: ahora() })
+}
+
+export function guardarRecordatorio(r: Recordatorio | undefined) {
+  setEstado({ ...estado, recordatorio: r, actualizado: ahora() })
 }
 
 /** Fija el nivel desbloqueado sin registrar valor (tocar una progresión). -1 = bloqueada. */

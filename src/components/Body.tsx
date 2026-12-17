@@ -65,8 +65,8 @@ export default function Body({ pct, width = 170, seleccionado, onSelect }: Props
         <rect x="148" y="148" width="10" height="44" rx="5" {...props('piernas')} />
         <rect x="162" y="148" width="10" height="44" rx="5" {...props('piernas')} />
       </g>
-      <text x="50" y="214" textAnchor="middle" fontSize="9" fill="#A1A1AA" letterSpacing="1">FRENTE</text>
-      <text x="160" y="214" textAnchor="middle" fontSize="9" fill="#A1A1AA" letterSpacing="1">ESPALDA</text>
+      <text x="50" y="214" textAnchor="middle" fontSize="9" fill="#A1A1AA" letterSpacing="1" fontFamily="Inter, system-ui, sans-serif">FRENTE</text>
+      <text x="160" y="214" textAnchor="middle" fontSize="9" fill="#A1A1AA" letterSpacing="1" fontFamily="Inter, system-ui, sans-serif">ESPALDA</text>
     </svg>
   )
 }

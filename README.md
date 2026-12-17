@@ -13,7 +13,13 @@ PWA para trackear las skills de calistenia que vas desbloqueando, sus progresion
 - **Progreso**: diagrama del cuerpo (frente/espalda) cuyo color se intensifica con el %, anillo con el % total, % por grupo (toca un grupo para ver cada músculo), siguiente objetivo sugerido y últimas marcas. Pestañas Cuerpo / Skills / Historial.
 - **Skills**: catálogo de 20 skills con sus progresiones, filtrable por grupo. En el detalle tocas una progresión para marcarla como desbloqueada, ves músculos principales/secundarios y los ejercicios de fuerza para llegar.
 - **Registrar (+)**: skill, progresión y reps o segundos. Para holds (L-sit, dead hang, front lever…) tiene cronómetro.
-- **Fuerza**: ejercicios de base ordenados por cuántas skills pendientes ayudan a desbloquear.
+- **Entrenar**: rutina del día generada según tus objetivos (series, meta y descanso con temporizador), tests de nivel periódicos y ejercicios de fuerza.
+- **Evolución**: gráfica por skill y progresión con récord y meta.
+- **Árbol de skills**: ramas Tirón / Empuje / Core / Piernas con qué desbloquea cada skill.
+- **Racha y calendario**: días y semanas seguidas, calendario mensual y recordatorio semanal (.ics para el calendario del móvil).
+- **Logros**: badges dorados por skill completa e hitos, con aviso al conseguirlos y resumen semanal.
+- **Notas por sesión**: RPE, molestias y sensaciones; aviso de sobrecarga si se repiten molestias o el esfuerzo es muy alto.
+- **Compartir**: imagen PNG del cuerpo con tus % para redes.
 - **Perfil**: sincronización opcional con Supabase (enlace mágico por email), exportar/importar JSON, volver al perfil inicial.
 
 Funciona offline (service worker) y se puede instalar en la pantalla de inicio.

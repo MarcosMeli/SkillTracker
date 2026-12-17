@@ -1,0 +1,221 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Nav } from '../App'
+import { IconCheck } from '../components/Icons'
+import NotaSheet from '../components/NotaSheet'
+import TestSheet from '../components/TestSheet'
+import { Card, Header, Screen, SectionTitle, Segmented } from '../components/ui'
+import { unidad } from '../lib/catalogo'
+import { rutinaDelDia, type Bloque } from '../lib/rutina'
+import { diasEntrenados, rachaDias, rachaSemanas } from '../lib/sesiones'
+import { diaDe, registrar, useEstado } from '../lib/store'
+import { DIAS_ENTRE_TESTS } from '../lib/tests'
+import Fuerza from './Fuerza'
+
+type Seg = 'hoy' | 'fuerza'
+
+export default function Rutina({ nav }: { nav: Nav }) {
+  const [seg, setSeg] = useState<Seg>('hoy')
+  return (
+    <Screen>
+      <Header titulo="Entrenar" />
+      <Segmented
+        opciones={[
+          { id: 'hoy', label: 'Rutina de hoy' },
+          { id: 'fuerza', label: 'Fuerza' },
+        ]}
+        valor={seg}
+        onChange={setSeg}
+      />
+      {seg === 'hoy' ? <Hoy nav={nav} /> : <Fuerza nav={nav} embebido />}
+    </Screen>
+  )
+}
+
+const KEY = () => `skilltracker:series:${diaDe(new Date())}`
+
+function Hoy({ nav }: { nav: Nav }) {
+  const estado = useEstado()
+  // la rutina se fija al abrir la pantalla para que no cambie mientras registras series
+  const [rutina] = useState(() => rutinaDelDia(estado))
+  const [hechas, setHechas] = useState<Record<string, number>>(() => JSON.parse(localStorage.getItem(KEY()) ?? '{}'))
+  const [descanso, setDescanso] = useState<{ fin: number; total: number } | null>(null)
+  const [nota, setNota] = useState(false)
+  const [test, setTest] = useState(false)
+
+  useEffect(() => localStorage.setItem(KEY(), JSON.stringify(hechas)), [hechas])
+
+  const racha = rachaDias(estado)
+  const semanas = rachaSemanas(estado)
+  const ultimoTest = estado.historial.find((r) => r.test)
+  const diasDesdeTest = ultimoTest ? Math.floor((Date.now() - new Date(ultimoTest.fecha).getTime()) / 86400000) : null
+  const tocaTest = diasDesdeTest === null || diasDesdeTest >= DIAS_ENTRE_TESTS
+  const hoyEntrenado = diasEntrenados(estado).has(diaDe(new Date()))
+  const totalSeries = rutina.bloques.reduce((a, b) => a + b.series, 0)
+  const seriesHechas = rutina.bloques.reduce((a, b) => a + Math.min(b.series, hechas[b.skill.id] ?? 0), 0)
+
+  const serieHecha = (b: Bloque, valor: number) => {
+    registrar(b.skill.id, b.nivel, valor)
+    const n = (hechas[b.skill.id] ?? 0) + 1
+    setHechas({ ...hechas, [b.skill.id]: n })
+    if (n < b.series || seriesHechas + 1 < totalSeries) setDescanso({ fin: Date.now() + b.descanso * 1000, total: b.descanso })
+  }
+
+  return (
+    <>
+      <div className="grid grid-cols-3 gap-2">
+        <Stat valor={racha} label={racha === 1 ? 'día seguido' : 'días seguidos'} />
+        <Stat valor={semanas} label={semanas === 1 ? 'semana activa' : 'semanas activas'} />
+        <Stat valor={`${seriesHechas}/${totalSeries}`} label="series hoy" />
+      </div>
+
+      {tocaTest && (
+        <div className="flex items-center gap-3 rounded-2xl bg-goal px-3.5 py-3">
+          <div className="flex flex-1 flex-col gap-0.5">
+            <span className="text-xs font-semibold text-accent-soft">TEST DE NIVEL</span>
+            <span className="text-sm">
+              {diasDesdeTest === null ? 'Haz tu primer test para calibrar tu nivel.' : `Hace ${diasDesdeTest} días del último test.`}
+            </span>
+          </div>
+          <button onClick={() => setTest(true)} className="h-9 rounded-full bg-accent px-3.5 text-[13px] font-semibold text-accent-ink">
+            Hacer test
+          </button>
+        </div>
+      )}
+
+      <SectionTitle>Rutina de hoy</SectionTitle>
+      <p className="-mt-2 m-0 text-[13px] text-muted">Generada a partir de tus objetivos. Toca "Serie hecha" al terminar cada serie y arranca el descanso.</p>
+      {rutina.bloques.map((b) => (
+        <BloqueCard key={b.skill.id} b={b} hechas={hechas[b.skill.id] ?? 0} onSerie={(v) => serieHecha(b, v)} onAbrir={() => nav.abrirSkill(b.skill.id)} />
+      ))}
+
+      {rutina.fuerza.length > 0 && (
+        <>
+          <SectionTitle>Fuerza complementaria</SectionTitle>
+          <Card className="flex flex-col p-3.5 text-sm">
+            <span className="text-[13px] text-muted">3 series de 8-12 reps de cada uno al final de la sesión:</span>
+            <ul className="m-0 mt-2 flex flex-col gap-1.5 pl-5">
+              {rutina.fuerza.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
+          </Card>
+        </>
+      )}
+
+      <button onClick={() => setNota(true)} className="h-12 rounded-2xl bg-card-2 text-[15px] font-semibold">
+        {estado.notas?.[diaDe(new Date())] ? 'Editar notas de la sesión' : hoyEntrenado ? 'Terminar sesión y anotar sensaciones' : 'Anotar sensaciones'}
+      </button>
+      <button onClick={() => setTest(true)} className="-mt-1 h-11 text-sm text-accent">
+        Hacer un test de nivel
+      </button>
+
+      {descanso && <Descanso {...descanso} onFin={() => setDescanso(null)} onMas={() => setDescanso({ fin: descanso.fin + 30000, total: descanso.total + 30 })} />}
+      {nota && <NotaSheet onClose={() => setNota(false)} />}
+      {test && <TestSheet onClose={() => setTest(false)} />}
+    </>
+  )
+}
+
+function Stat({ valor, label }: { valor: number | string; label: string }) {
+  return (
+    <div className="flex flex-col gap-0.5 rounded-[14px] bg-card px-3 py-2.5">
+      <span className="text-lg font-bold">{valor}</span>
+      <span className="text-xs text-muted">{label}</span>
+    </div>
+  )
+}
+
+function BloqueCard({ b, hechas, onSerie, onAbrir }: { b: Bloque; hechas: number; onSerie: (v: number) => void; onAbrir: () => void }) {
+  const [valor, setValor] = useState(b.meta)
+  const completo = hechas >= b.series
+  const paso = b.metrica === 'segundos' ? 5 : 1
+  return (
+    <Card className={`flex flex-col gap-3 p-3.5 ${completo ? 'opacity-70' : ''}`}>
+      <button onClick={onAbrir} className="flex flex-col gap-0.5 text-left">
+        <span className="text-xs font-semibold text-accent-soft">{b.motivo.toUpperCase()}</span>
+        <span className="text-[15px] font-semibold">{b.skill.progresiones[b.nivel]}</span>
+        <span className="text-xs text-muted">
+          {b.skill.nombre} · {b.series} × {b.meta} {unidad({ metrica: b.metrica }, b.meta)} · descanso {Math.round(b.descanso / 60 * 10) / 10} min
+        </span>
+      </button>
+      <div className="flex items-center gap-2">
+        {Array.from({ length: b.series }, (_, i) => (
+          <span key={i} className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${i < hechas ? 'bg-accent text-accent-ink' : 'bg-card-2 text-muted'}`}>
+            {i < hechas ? <IconCheck width={14} height={14} /> : i + 1}
+          </span>
+        ))}
+        <span className="flex-1" />
+        {!completo && (
+          <>
+            <button aria-label="Menos" onClick={() => setValor((v) => Math.max(1, v - paso))} className="h-9 w-9 rounded-lg bg-card-2 text-lg">
+              −
+            </button>
+            <span className="w-14 text-center text-sm font-semibold">
+              {valor} {unidad({ metrica: b.metrica }, valor)}
+            </span>
+            <button aria-label="Más" onClick={() => setValor((v) => v + paso)} className="h-9 w-9 rounded-lg bg-card-2 text-lg">
+              +
+            </button>
+          </>
+        )}
+      </div>
+      {!completo ? (
+        <button onClick={() => onSerie(valor)} className="h-11 rounded-xl bg-accent text-sm font-semibold text-accent-ink">
+          Serie hecha ({hechas + 1}/{b.series})
+        </button>
+      ) : (
+        <span className="text-center text-sm font-semibold text-accent-soft">Bloque completado</span>
+      )}
+    </Card>
+  )
+}
+
+function Descanso({ fin, total, onFin, onMas }: { fin: number; total: number; onFin: () => void; onMas: () => void }) {
+  const [ahora, setAhora] = useState(Date.now())
+  const avisado = useRef(false)
+  const restante = Math.max(0, Math.ceil((fin - ahora) / 1000))
+  useEffect(() => {
+    const t = setInterval(() => setAhora(Date.now()), 250)
+    return () => clearInterval(t)
+  }, [])
+  useEffect(() => {
+    if (restante === 0 && !avisado.current) {
+      avisado.current = true
+      navigator.vibrate?.([200, 100, 200])
+      try {
+        const ctx = new AudioContext()
+        const o = ctx.createOscillator()
+        o.frequency.value = 880
+        o.connect(ctx.destination)
+        o.start()
+        o.stop(ctx.currentTime + 0.25)
+      } catch {
+        /* sin audio */
+      }
+    }
+  }, [restante])
+  const pct = useMemo(() => 100 - (restante / total) * 100, [restante, total])
+  const mm = Math.floor(restante / 60)
+  const ss = String(restante % 60).padStart(2, '0')
+  return (
+    <div className="anim-sheet fixed inset-x-0 bottom-[84px] z-40 mx-auto w-[calc(100%-24px)] max-w-[496px] overflow-hidden rounded-2xl bg-card-2 shadow-2xl" role="timer" aria-live="polite">
+      <div className="h-1 bg-track">
+        <div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${pct}%` }} />
+      </div>
+      <div className="flex items-center gap-3 px-3.5 py-3">
+        <div className="flex flex-1 flex-col">
+          <span className="text-xs text-muted">{restante > 0 ? 'Descanso' : '¡A por la siguiente serie!'}</span>
+          <span className="text-2xl font-bold tabular-nums">
+            {mm}:{ss}
+          </span>
+        </div>
+        <button onClick={onMas} className="h-10 rounded-xl bg-card px-3 text-sm font-semibold">
+          +30 s
+        </button>
+        <button onClick={onFin} className="h-10 rounded-xl bg-accent px-3.5 text-sm font-semibold text-accent-ink">
+          {restante > 0 ? 'Saltar' : 'Listo'}
+        </button>
+      </div>
+    </div>
+  )
+}
