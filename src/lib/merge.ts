@@ -84,6 +84,14 @@ export function fusionar(local: Estado, remoto: Estado): ResultadoFusion {
   // movilidad por día: gana la edición más reciente
   const movilidad = { ...(local.movilidad ?? {}) }
   for (const [d, m] of Object.entries(remoto.movilidad ?? {})) if (!movilidad[d] || m.fecha > movilidad[d].fecha) movilidad[d] = m
+  // tendones: gana la edición más reciente por tendón y por día
+  const porFecha = <T extends { fecha: string }>(a: Record<string, T> = {}, b: Record<string, T> = {}) => {
+    const r = { ...a }
+    for (const [k, v] of Object.entries(b)) if (!r[k] || v.fecha > r[k].fecha) r[k] = v
+    return r
+  }
+  const tendones = porFecha(local.tendones, remoto.tendones)
+  const tendonesLog = porFecha(local.tendonesLog, remoto.tendonesLog)
 
   const masReciente = remoto.actualizado > local.actualizado ? remoto : local
   return {
@@ -103,6 +111,9 @@ export function fusionar(local: Estado, remoto: Estado): ResultadoFusion {
       lesiones,
       rom,
       movilidad,
+      tendones,
+      tendonesLog,
+      gtg: (local.gtg?.fecha ?? '') >= (remoto.gtg?.fecha ?? '') ? local.gtg : remoto.gtg,
       estilo: masReciente.estilo ?? local.estilo ?? remoto.estilo,
       actualizado: max(local.actualizado, remoto.actualizado)!,
     },

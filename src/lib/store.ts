@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { catalogo, getSkill, progresionesOriginales } from './catalogo'
-import type { Cuerpo, Deload, Estado, Lesion, NotaSesion, Recordatorio, Registro } from './types'
+import type { ConfigGtg, Cuerpo, Deload, Estado, Lesion, NotaSesion, Recordatorio, Registro } from './types'
 
 const KEY = 'skilltracker:v1'
 const listeners = new Set<() => void>()
@@ -127,13 +127,14 @@ export function useEstado(): Estado {
 }
 
 /** Registra una marca: guarda en el historial y sube el nivel/valor si mejora. */
-export function registrar(skillId: string, nivel: number, valor: number, opts: { test?: boolean; lastre?: number } = {}) {
+export function registrar(skillId: string, nivel: number, valor: number, opts: { test?: boolean; lastre?: number; gtg?: boolean } = {}) {
   const fecha = ahora()
   const prev = estado.marcas[skillId]
   const mejora = !prev || nivel > prev.nivel || (nivel === prev.nivel && valor >= prev.valor)
   const r: Registro = { id: uid(), skillId, nivel, valor, fecha }
   if (opts.test) r.test = true
   if (opts.lastre) r.lastre = opts.lastre
+  if (opts.gtg) r.gtg = true
   setEstado({
     ...estado,
     marcas: mejora ? { ...estado.marcas, [skillId]: { nivel, valor, fecha } } : estado.marcas,
@@ -262,4 +263,24 @@ export function registrarMovilidad(minutos: number, rutina: string) {
 
 export function guardarEstilo(estilo: 'calistenia' | 'crossfit') {
   setEstado({ ...estado, estilo, actualizado: ahora() })
+}
+
+export function guardarGtg(c: Omit<ConfigGtg, 'fecha'>) {
+  const fecha = ahora()
+  setEstado({ ...estado, gtg: { ...c, fecha }, actualizado: fecha })
+}
+
+/** Cambia el ejercicio actual de un tendón. */
+export function fijarTendon(id: string, nivel: number) {
+  const fecha = ahora()
+  setEstado({ ...estado, tendones: { ...(estado.tendones ?? {}), [id]: { nivel, fecha } }, actualizado: fecha })
+}
+
+/** Marca o desmarca un tendón como trabajado hoy. */
+export function marcarTendonHoy(id: string) {
+  const fecha = ahora()
+  const dia = diaDe(fecha)
+  const prev = estado.tendonesLog?.[dia]?.ids ?? []
+  const ids = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+  setEstado({ ...estado, tendonesLog: { ...(estado.tendonesLog ?? {}), [dia]: { ids, fecha } }, actualizado: fecha })
 }

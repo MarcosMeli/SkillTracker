@@ -40,6 +40,8 @@ export interface Registro {
   test?: boolean
   /** kg de lastre (dominadas/fondos lastrados) */
   lastre?: number
+  /** serie suelta del modo greasing the groove */
+  gtg?: true
 }
 
 export interface Peso {
@@ -134,6 +136,24 @@ export interface Estado {
   movilidad?: Record<string, SesionMovilidad>
   /** nombres de ejercicios: estilo calistenia (flexiones, dominadas) o CrossFit (push-ups, pull-ups) */
   estilo?: 'calistenia' | 'crossfit'
+  /** modo minimalista (greasing the groove) */
+  gtg?: ConfigGtg
+  /** ejercicio actual de cada tendón (índice en su progresión) */
+  tendones?: Record<string, { nivel: number; fecha: string }>
+  /** sesiones de tendones por día: ids de tendón trabajados */
+  tendonesLog?: Record<string, { ids: string[]; fecha: string }>
   /** fecha en que se hizo (o se saltó) el test inicial */
   onboarding?: string
+}
+
+export interface ConfigGtg {
+  activo: boolean
+  skillId: string
+  nivel: number
+  /** series al día */
+  series: number
+  /** ventana de avisos HH:MM */
+  desde: string
+  hasta: string
+  fecha: string
 }

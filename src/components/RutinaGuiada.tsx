@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { IconX } from './Icons'
-import type { RutinaMov } from '../data/movilidad'
+import { IconChevron, IconX } from './Icons'
+import { COMO_EJ, type RutinaMov } from '../data/movilidad'
 import { registrarMovilidad } from '../lib/store'
 import { decir, mantenerPantalla, pitido } from '../lib/voz'
 
@@ -30,6 +30,7 @@ export default function RutinaGuiada({ rutina, onClose }: { rutina: RutinaMov; o
   const [i, setI] = useState(0)
   const [restante, setRestante] = useState(pasos[0].seg)
   const [pausa, setPausa] = useState(false)
+  const [abierto, setAbierto] = useState<number | null>(null)
   const hecho = useRef(0)
   const soltar = useRef<() => void>(() => {})
 
@@ -116,15 +117,32 @@ export default function RutinaGuiada({ rutina, onClose }: { rutina: RutinaMov; o
 
       {fase === 'listo' && (
         <div className="flex flex-1 flex-col gap-2 overflow-y-auto px-4 py-4">
-          {pasos.map((x, k) => (
-            <div key={k} className="flex items-center justify-between gap-2 rounded-xl bg-card px-3.5 py-2.5 text-sm">
-              <span>
-                {x.nombre}
-                {x.lado && <span className="text-muted"> · {x.lado}</span>}
-              </span>
-              <span className="text-muted tabular-nums">{x.seg} s</span>
-            </div>
-          ))}
+          <span className="text-xs text-muted">Toca un ejercicio para ver cómo se hace.</span>
+          {pasos.map((x, k) => {
+            const c = COMO_EJ[x.nombre]
+            const ab = abierto === k
+            return (
+              <div key={k} className="flex flex-col gap-1.5 rounded-xl bg-card px-3.5 py-2.5 text-sm">
+                <button onClick={() => setAbierto(ab ? null : k)} aria-expanded={ab} className="flex items-center justify-between gap-2 text-left">
+                  <span>
+                    {x.nombre}
+                    {x.lado && <span className="text-muted"> · {x.lado}</span>}
+                  </span>
+                  <span className="flex items-center gap-1.5 text-muted tabular-nums">
+                    {x.seg} s <IconChevron className={`transition-transform ${ab ? 'rotate-90' : ''}`} />
+                  </span>
+                </button>
+                {ab && (
+                  <>
+                    {(c?.como || x.pista) && <span className="text-[13px] text-muted">{c?.como ?? x.pista}</span>}
+                    <a href={`https://www.youtube.com/results?search_query=${encodeURIComponent(c?.buscar ?? x.nombre + ' estiramiento')}`} target="_blank" rel="noreferrer" className="self-start text-xs text-accent">
+                      Ver vídeo
+                    </a>
+                  </>
+                )}
+              </div>
+            )
+          })}
         </div>
       )}
 
@@ -136,7 +154,7 @@ export default function RutinaGuiada({ rutina, onClose }: { rutina: RutinaMov; o
             {fase === 'en-curso' && p.lado && <span className="block text-base font-semibold text-accent-soft">lado {p.lado}</span>}
           </span>
           <span className={`text-[110px] leading-none font-bold tabular-nums ${pausa ? 'text-muted' : ''}`}>{restante}</span>
-          {fase === 'en-curso' && p.pista && <span className="text-[15px] text-muted">{p.pista}</span>}
+          {fase === 'en-curso' && (p.pista || COMO_EJ[p.nombre]) && <span className="text-[15px] text-muted">{p.pista ?? COMO_EJ[p.nombre].como}</span>}
           <span className="text-xs text-muted">{pausa ? 'En pausa · toca para seguir' : 'Toca la pantalla para pausar'}</span>
           {sig && fase === 'en-curso' && (
             <span className="mt-2 text-[13px] text-muted">
