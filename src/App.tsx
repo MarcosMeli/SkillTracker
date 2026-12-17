@@ -38,7 +38,7 @@ export default function App() {
     <div className="mx-auto flex h-full max-w-[520px] flex-col">
       <main ref={mainRef} className="no-scrollbar flex-1 overflow-y-auto">
         {skillId ? (
-          <SkillDetalle id={skillId} nav={nav} onBack={() => setSkillId(null)} />
+          <SkillDetalle key={skillId} id={skillId} nav={nav} onBack={() => setSkillId(null)} />
         ) : tab === 'progreso' ? (
           <Progreso nav={nav} />
         ) : tab === 'skills' ? (

@@ -44,7 +44,7 @@ Stack: React 19 + Vite + TypeScript + Tailwind v4 + vite-plugin-pwa. Supabase (`
 2. **SQL Editor** → pega y ejecuta [`supabase/schema.sql`](supabase/schema.sql) (crea la tabla `user_state` con RLS).
 3. **Authentication → URL Configuration**: en *Site URL* y *Redirect URLs* añade la URL donde publiques la app (y `http://localhost:5173` para desarrollo).
 4. **Project Settings → API**: copia *Project URL* y la clave *anon public*.
-5. En local: copia `.env.example` a `.env` y pega los dos valores. En el deploy: ponlos como variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (en Vercel: *Environment Variables*; en GitHub Pages: *Settings → Secrets and variables → Actions → Variables*).
+5. En local: copia `.env.example` a `.env` y pega los dos valores. En el deploy: ponlos como variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (en Vercel: *Environment Variables*; en GitHub Pages: *Settings → Secrets and variables → Actions* (como *secret* o *variable*)).
 6. Abre la app → **Perfil** → pon tu email → abre el enlace en cada dispositivo.
 
 La clave *anon* es pública por diseño; la seguridad la dan las políticas RLS del SQL.

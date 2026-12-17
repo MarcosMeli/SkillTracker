@@ -1,3 +1,4 @@
+import { guiaDe } from '../data/guias'
 import { catalogo, GRUPOS, grupoDe } from './catalogo'
 import type { Estado, GrupoId, Skill } from './types'
 
@@ -74,6 +75,7 @@ export interface Objetivo {
   skill: Skill
   nivel: number
   meta: number
+  metrica: Skill['metrica']
   grupos: GrupoId[]
 }
 
@@ -99,9 +101,27 @@ export function siguienteObjetivo(estado: Estado): Objetivo | null {
     // un poco de preferencia por lo que ya está en marcha y por niveles bajos (más alcanzables)
     score *= (m ? 1.3 : 1) / (1 + nivel * 0.15)
     if (!mejor || score > mejor.score) {
-      const meta = s.metrica === 'segundos' ? Math.min(10, s.objetivo) : Math.min(5, s.objetivo)
-      mejor = { o: { skill: s, nivel, meta, grupos: [...grupos] }, score }
+      const meta = guiaDe(s.id, nivel)?.meta ?? s.objetivo
+      mejor = { o: { skill: s, nivel, meta, metrica: guiaDe(s.id, nivel)?.metrica ?? s.metrica, grupos: [...grupos] }, score }
     }
   }
   return mejor?.o ?? null
+}
+
+
+/** Mejor valor registrado en un nivel concreto de una skill. */
+export function mejorEnNivel(skillId: string, nivel: number, estado: Estado): number {
+  let best = 0
+  const m = estado.marcas[skillId]
+  if (m && m.nivel === nivel) best = m.valor
+  for (const r of estado.historial) if (r.skillId === skillId && r.nivel === nivel && r.valor > best) best = r.valor
+  return best
+}
+
+/** ¿Cumple el criterio del nivel actual para pasar al siguiente? */
+export function listoParaAvanzar(skill: Skill, estado: Estado): boolean {
+  const m = estado.marcas[skill.id]
+  if (!m || m.nivel >= skill.progresiones.length - 1) return false
+  const g = guiaDe(skill.id, m.nivel)
+  return !!g && mejorEnNivel(skill.id, m.nivel, estado) >= g.meta
 }

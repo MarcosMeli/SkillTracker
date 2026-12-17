@@ -4,8 +4,8 @@ import Body from '../components/Body'
 import { IconChevron, IconTrash } from '../components/Icons'
 import Ring, { Bar } from '../components/Ring'
 import { Card, Header, SectionTitle, Screen, Segmented, fechaCorta } from '../components/ui'
-import { catalogo, getSkill, GRUPOS, MUSCULO_NOMBRE, unidad } from '../lib/catalogo'
-import { avanceSkill, porcentajePorGrupo, porcentajePorMusculo, porcentajeTotal, siguienteObjetivo } from '../lib/progreso'
+import { catalogo, getSkill, GRUPOS, metricaNivel, MUSCULO_NOMBRE, unidad } from '../lib/catalogo'
+import { avanceSkill, listoParaAvanzar, porcentajePorGrupo, porcentajePorMusculo, porcentajeTotal, siguienteObjetivo } from '../lib/progreso'
 import { borrarRegistro, useEstado } from '../lib/store'
 import type { GrupoId } from '../lib/types'
 
@@ -97,7 +97,7 @@ function Cuerpo({ nav }: { nav: Nav }) {
           <button onClick={() => nav.abrirSkill(obj.skill.id)} className="flex flex-1 flex-col gap-0.5 text-left">
             <span className="text-xs font-semibold text-accent-soft">SIGUIENTE OBJETIVO</span>
             <span className="text-[15px] font-semibold">
-              {obj.skill.progresiones[obj.nivel]} · {obj.meta} {unidad(obj.skill, obj.meta)}
+              {obj.skill.progresiones[obj.nivel]} · {obj.meta} {unidad(obj, obj.meta)}
             </span>
             <span className="text-xs text-goal-fg">
               {obj.skill.nombre} · suma a {obj.grupos.map((g) => GRUPOS.find((x) => x.id === g)!.nombre.toLowerCase()).join(', ')}
@@ -129,7 +129,7 @@ function Cuerpo({ nav }: { nav: Nav }) {
                 <span className="text-xs text-muted">{s.progresiones[r.nivel]}</span>
               </span>
               <span className="text-sm font-semibold">
-                {r.valor} {unidad(s, r.valor)}
+                {r.valor} {unidad({ metrica: metricaNivel(s, r.nivel) }, r.valor)}
               </span>
             </button>
           )
@@ -152,9 +152,10 @@ function MisSkills({ nav }: { nav: Nav }) {
           <button key={s.id} onClick={() => nav.abrirSkill(s.id)} className={`flex flex-col gap-2 px-3.5 py-3 text-left ${i < mias.length - 1 ? 'border-b border-card-2' : ''}`}>
             <div className="flex items-center gap-2">
               <span className="flex-1 text-[15px] font-medium">{s.nombre}</span>
+              {listoParaAvanzar(s, estado) && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-accent-ink">SUBE DE NIVEL</span>}
               {m.valor > 0 && (
                 <span className="text-sm font-semibold">
-                  {m.valor} {unidad(s, m.valor)}
+                  {m.valor} {unidad({ metrica: metricaNivel(s, m.nivel) }, m.valor)}
                 </span>
               )}
               <IconChevron className="text-muted" />
@@ -195,7 +196,7 @@ function Historial({ nav }: { nav: Nav }) {
                     <span className="text-xs text-muted">{s.progresiones[r.nivel]}</span>
                   </button>
                   <span className="text-sm font-semibold">
-                    {r.valor} {unidad(s, r.valor)}
+                    {r.valor} {unidad({ metrica: metricaNivel(s, r.nivel) }, r.valor)}
                   </span>
                   <button aria-label="Borrar registro" onClick={() => confirm('¿Borrar este registro?') && borrarRegistro(r.id)} className="flex h-9 w-9 items-center justify-center text-muted">
                     <IconTrash />
