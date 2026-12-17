@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { catalogo, getSkill } from './catalogo'
-import type { Cuerpo, Deload, Estado, NotaSesion, Recordatorio, Registro } from './types'
+import type { Cuerpo, Deload, Estado, Lesion, NotaSesion, Recordatorio, Registro } from './types'
 
 const KEY = 'skilltracker:v1'
 const listeners = new Set<() => void>()
@@ -217,4 +217,22 @@ export function guardarTema(tema: string) {
 export function guardarCuerpo(c: Omit<Cuerpo, 'fecha'>) {
   const fecha = ahora()
   setEstado({ ...estado, cuerpo: { ...estado.cuerpo, ...c, fecha }, actualizado: fecha })
+}
+
+/** Crea o actualiza una lesión (por id). */
+export function guardarLesion(l: Omit<Lesion, 'id' | 'fecha'> & { id?: string }) {
+  const fecha = ahora()
+  const id = l.id ?? uid()
+  const resto = (estado.lesiones ?? []).filter((x) => x.id !== id)
+  setEstado({ ...estado, lesiones: [{ ...l, id, fecha }, ...resto], actualizado: fecha })
+}
+
+export function borrarLesion(id: string) {
+  const fecha = ahora()
+  setEstado({
+    ...estado,
+    lesiones: (estado.lesiones ?? []).filter((x) => x.id !== id),
+    borrados: { ...(estado.borrados ?? {}), ['l:' + id]: fecha },
+    actualizado: fecha,
+  })
 }

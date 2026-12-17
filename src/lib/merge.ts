@@ -69,6 +69,14 @@ export function fusionar(local: Estado, remoto: Estado): ResultadoFusion {
   for (const p of remoto.pesos ?? []) if (!pesosMap.has(p.fecha)) pesosMap.set(p.fecha, p)
   const pesos = [...pesosMap.values()].sort((a, b) => a.fecha.localeCompare(b.fecha))
 
+  // lesiones: unión por id, gana la edición más reciente; respeta borrados
+  const lesMap = new Map((local.lesiones ?? []).map((l) => [l.id, l]))
+  for (const l of remoto.lesiones ?? []) {
+    const x = lesMap.get(l.id)
+    if (!x || l.fecha > x.fecha) lesMap.set(l.id, l)
+  }
+  const lesiones = [...lesMap.values()].filter((l) => !borrados['l:' + l.id] || borrados['l:' + l.id] < l.fecha).sort((a, b) => b.desde.localeCompare(a.desde))
+
   const masReciente = remoto.actualizado > local.actualizado ? remoto : local
   return {
     estado: {
@@ -84,6 +92,7 @@ export function fusionar(local: Estado, remoto: Estado): ResultadoFusion {
       tema: masReciente.tema ?? local.tema ?? remoto.tema,
       cuerpo: (local.cuerpo?.fecha ?? '') >= (remoto.cuerpo?.fecha ?? '') ? local.cuerpo : remoto.cuerpo,
       onboarding: max(local.onboarding, remoto.onboarding),
+      lesiones,
       actualizado: max(local.actualizado, remoto.actualizado)!,
     },
     traidos,

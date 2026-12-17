@@ -2,10 +2,19 @@ import type { PoseLandmarker } from '@mediapipe/tasks-vision'
 
 /**
  * Detección de pose 100 % en el dispositivo con MediaPipe Pose Landmarker (lite).
- * El wasm se sirve desde la propia app (/mediapipe/) y el modelo (~5 MB) desde el bucket
- * público de Google; ambos quedan cacheados por el service worker. El vídeo no sale del móvil.
+ * El wasm y el modelo (~6 MB) se sirven desde la propia app (/mediapipe/) y el service worker
+ * los precarga al instalar: la cámara funciona sin conexión. El vídeo no sale del móvil.
  */
-const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task'
+export const MODELO_LOCAL = 'mediapipe/pose_landmarker_lite.task'
+const MODELO_REMOTO = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'
+
+/** ¿Está el detector guardado en el móvil (sirve sin conexión)? */
+export async function detectorOffline(): Promise<boolean> {
+  if (!('caches' in window)) return false
+  const base = document.baseURI
+  const [m, w] = await Promise.all([caches.match(new URL(MODELO_LOCAL, base).href, { ignoreSearch: true }), caches.match(new URL('mediapipe/vision_wasm_internal.wasm', base).href, { ignoreSearch: true })])
+  return !!m && !!w
+}
 
 let cargando: Promise<PoseLandmarker> | null = null
 export function cargarPose(): Promise<PoseLandmarker> {
@@ -14,11 +23,14 @@ export function cargarPose(): Promise<PoseLandmarker> {
       const { FilesetResolver, PoseLandmarker } = await import('@mediapipe/tasks-vision')
       const base = new URL('./mediapipe', document.baseURI).href
       const fileset = await FilesetResolver.forVisionTasks(base)
-      return PoseLandmarker.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: MODEL, delegate: 'GPU' },
-        runningMode: 'VIDEO',
-        numPoses: 1,
-      })
+      const crear = (modelAssetPath: string) =>
+        PoseLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath, delegate: 'GPU' },
+          runningMode: 'VIDEO',
+          numPoses: 1,
+        })
+      // primero el modelo de la app (precargado); si no está, el de Google
+      return crear(new URL(MODELO_LOCAL, document.baseURI).href).catch(() => crear(MODELO_REMOTO))
     })()
     cargando.catch(() => (cargando = null))
   }

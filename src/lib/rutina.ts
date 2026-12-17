@@ -4,6 +4,7 @@ import { avanceSkill, listoParaAvanzar, porcentajePorGrupo, siguienteObjetivo } 
 import { grupoDe } from './catalogo'
 import type { Estado, Metrica, Skill } from './types'
 import { ajustarDeload, deloadActivo } from './sesiones'
+import { adaptacion, lesionesActivas, NOMBRE_ZONA, nivelSeguro } from './lesiones'
 
 export interface Bloque {
   skill: Skill
@@ -20,6 +21,8 @@ export interface Rutina {
   fuerza: string[]
   /** semana de descarga activa: volumen e intensidad reducidos */
   deload: boolean
+  /** zonas lesionadas que adaptan la rutina, y skills que se quitaron */
+  lesion?: { zonas: string[]; quitadas: string[]; rehab: boolean }
 }
 
 /** Semilla por día: la rutina cambia cada día pero es estable dentro del mismo día. */
@@ -37,8 +40,15 @@ function semilla(d = new Date()) {
 export function rutinaDelDia(e: Estado, hoy = new Date()): Rutina {
   const elegidas: { s: Skill; motivo: string }[] = []
   const add = (s: Skill | undefined, motivo: string) => {
-    if (s && !elegidas.some((x) => x.s.id === s.id) && elegidas.length < 5) elegidas.push({ s, motivo })
+    if (!s || elegidas.some((x) => x.s.id === s.id) || elegidas.length >= 5) return
+    // con una lesión activa, fuera lo que hay que evitar
+    if (nivelSeguro(e, s.id, 0) === null) {
+      if (!quitadas.includes(s.nombre)) quitadas.push(s.nombre)
+      return
+    }
+    elegidas.push({ s, motivo })
   }
+  const quitadas: string[] = []
 
   for (const s of catalogo.skills) if (listoParaAvanzar(s, e)) add(s, 'Nuevo nivel desbloqueable')
 
@@ -65,6 +75,9 @@ export function rutinaDelDia(e: Estado, hoy = new Date()): Rutina {
     let nivel = m ? m.nivel : 0
     if (listoParaAvanzar(s, e) && !deload) nivel = m!.nivel + 1
     nivel = Math.min(nivel, s.progresiones.length - 1)
+    const seguro = nivelSeguro(e, s.id, nivel)!
+    const adaptada = seguro < nivel
+    nivel = seguro
     const g = guiaDe(s.id, nivel)
     const metrica = metricaNivel(s, nivel)
     let series = g?.series ?? 3
@@ -77,9 +90,15 @@ export function rutinaDelDia(e: Estado, hoy = new Date()): Rutina {
       meta,
       metrica,
       descanso: metrica === 'segundos' ? 120 : 150,
-      motivo: deload ? `Descarga · ${motivo.toLowerCase()}` : motivo,
+      motivo: adaptada
+        ? `Adaptado por tu ${NOMBRE_ZONA[adaptacion(e, s.id)[0].zona]}`
+        : deload
+          ? `Descarga · ${motivo.toLowerCase()}`
+          : motivo,
     }
   })
   const fuerza = [...new Set(bloques.flatMap((b) => b.skill.fuerza))].slice(0, deload ? 2 : 4)
-  return { bloques, fuerza, deload }
+  const activas = lesionesActivas(e)
+  const lesion = activas.length ? { zonas: [...new Set(activas.map((l) => NOMBRE_ZONA[l.zona]))], quitadas, rehab: true } : undefined
+  return { bloques, fuerza, deload, lesion }
 }

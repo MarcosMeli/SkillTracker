@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Nav } from '../App'
 import { IconChevron } from '../components/Icons'
 import { TEMAS, getTema } from '../lib/tema'
@@ -9,6 +9,9 @@ import { COMPOSICIONES, fuerzaRelativa, imc, masaMagra } from '../lib/fuerza'
 import { icsRecordatorio } from '../lib/ics'
 import { cargaNivel, formatoKg, tonelajeSemanal } from '../lib/carga'
 import { catalogo } from '../lib/catalogo'
+import Lesiones from '../components/Lesiones'
+import { detectorOffline } from '../lib/pose'
+import { notificacionDePrueba, pedirPermiso, permisoNotificaciones, type PermisoNoti } from '../lib/notificaciones'
 import { cerrarSesion, enviarMagicLink, useSync } from '../lib/sync'
 
 export default function Perfil({ nav }: { nav: Nav }) {
@@ -27,6 +30,33 @@ export default function Perfil({ nav }: { nav: Nav }) {
   const magra = masaMagra(kgActual, estado.cuerpo?.composicion)
   const ses = useMemo(() => sesiones(estado), [estado])
   const [ayudaSalud, setAyudaSalud] = useState(false)
+  const [offline, setOffline] = useState<boolean | null>(null)
+  const [permiso, setPermiso] = useState<PermisoNoti>(() => permisoNotificaciones())
+  const [notiHasta, setNotiHasta] = useState<number | null>(null)
+  const [ahoraMs, setAhoraMs] = useState(() => Date.now())
+  useEffect(() => {
+    if (!notiHasta) return
+    const t = setInterval(() => setAhoraMs(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [notiHasta])
+  const probarNoti = async () => {
+    const r = await notificacionDePrueba(60)
+    setPermiso(permisoNotificaciones())
+    if (r === 'programada') {
+      setNotiHasta(Date.now() + 60000)
+      setAhoraMs(Date.now())
+    }
+  }
+  useEffect(() => {
+    let vivo = true
+    const mirar = () => detectorOffline().then((x) => vivo && setOffline(x))
+    mirar()
+    const t = setInterval(mirar, 5000)
+    return () => {
+      vivo = false
+      clearInterval(t)
+    }
+  }, [])
   const tema = getTema(estado.tema)
   const toggleDia = (d: number) => setDias((x) => (x.includes(d) ? x.filter((y) => y !== d) : [...x, d].sort()))
   const descargarIcs = () => {
@@ -148,6 +178,9 @@ export default function Perfil({ nav }: { nav: Nav }) {
         </span>
         <IconChevron className="text-muted" />
       </button>
+
+      <SectionTitle>Lesiones</SectionTitle>
+      <Lesiones onAbrirSkill={nav.abrirSkill} />
 
       <SectionTitle>Tu cuerpo</SectionTitle>
       <Card className="flex flex-col gap-3 p-3.5">
@@ -394,6 +427,50 @@ export default function Perfil({ nav }: { nav: Nav }) {
             <span>El CSV sirve para tu propia hoja de cálculo. La duración se estima desde el primer al último registro del día.</span>
           </div>
         )}
+      </Card>
+
+      <SectionTitle>Notificaciones (prueba)</SectionTitle>
+      <Card className="flex flex-col gap-2.5 p-3.5">
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-muted">Permiso</span>
+          <span className={`font-semibold ${permiso === 'granted' ? 'text-accent-soft' : permiso === 'denied' ? 'text-red-300' : ''}`}>
+            {{ granted: 'Concedido', denied: 'Bloqueado', default: 'Sin pedir', 'no-soportado': 'No soportado', 'instalar-ios': 'Instala la app' }[permiso]}
+          </span>
+        </div>
+        {permiso === 'default' && (
+          <button onClick={() => pedirPermiso().then(setPermiso)} className="h-11 rounded-xl bg-card-2 text-sm font-semibold">
+            Pedir permiso
+          </button>
+        )}
+        <button
+          onClick={probarNoti}
+          disabled={permiso === 'denied' || permiso === 'no-soportado' || permiso === 'instalar-ios' || (!!notiHasta && notiHasta > ahoraMs)}
+          className="h-11 rounded-xl bg-accent text-sm font-semibold text-accent-ink disabled:opacity-40"
+        >
+          {notiHasta && notiHasta > ahoraMs ? `Llega en ${Math.ceil((notiHasta - ahoraMs) / 1000)} s…` : 'Enviarme una notificación en 1 minuto'}
+        </button>
+        <span className="text-xs text-muted">
+          {permiso === 'denied'
+            ? 'Las bloqueaste: actívalas en los ajustes del navegador o del móvil (Ajustes › Notificaciones › SkillTracker) y vuelve a probar.'
+            : permiso === 'instalar-ios'
+              ? 'En iPhone las notificaciones solo funcionan con la app instalada: Compartir › Añadir a pantalla de inicio, y ábrela desde ahí (iOS 16.4 o superior).'
+              : permiso === 'no-soportado'
+                ? 'Este navegador no soporta notificaciones.'
+                : 'Pide permiso si hace falta y programa un aviso. Puedes salir de la app o bloquear el móvil: si llega, el móvil muestra notificaciones de la app.'}
+        </span>
+      </Card>
+
+      <SectionTitle>Sin conexión</SectionTitle>
+      <Card className="flex items-center gap-3 p-3.5">
+        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${offline ? 'bg-accent' : 'bg-chip'}`} />
+        <span className="flex flex-1 flex-col text-sm">
+          <span>{offline === null ? 'Comprobando…' : offline ? 'Detector de cámara guardado en el móvil' : 'Detector de cámara descargándose'}</span>
+          <span className="text-xs text-muted">
+            {offline
+              ? 'El contador de reps y el cronómetro con cámara funcionan sin conexión, por ejemplo en el gimnasio.'
+              : 'Se guarda solo (≈ 21 MB) la primera vez que abres la app con conexión. Los vídeos de referencia siguen necesitando internet.'}
+          </span>
+        </span>
       </Card>
 
       <SectionTitle>Accesos rápidos</SectionTitle>

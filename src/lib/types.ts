@@ -54,6 +54,20 @@ export interface NotaSesion {
   texto?: string
 }
 
+/** Lesión o molestia persistente en una zona; activa mientras no tenga `hasta`. */
+export interface Lesion {
+  id: string
+  zona: Zona
+  tipo: 'molestia' | 'lesion'
+  /** YYYY-MM-DD */
+  desde: string
+  /** YYYY-MM-DD en que te diste el alta */
+  hasta?: string
+  nota?: string
+  /** última edición, para fusionar entre dispositivos */
+  fecha: string
+}
+
 export interface Recordatorio {
   dias: number[] // 0 = domingo … 6 = sábado
   hora: string // HH:MM
@@ -93,6 +107,7 @@ export interface Estado {
   /** id del tema de color (ver lib/tema.ts) */
   tema?: string
   cuerpo?: Cuerpo
+  lesiones?: Lesion[]
   /** fecha en que se hizo (o se saltó) el test inicial */
   onboarding?: string
 }

@@ -14,6 +14,7 @@ import { soportaPose } from '../lib/pose'
 import { soportaReps } from '../lib/reps'
 import { cargaNivel, type Carga } from '../lib/carga'
 import { pesoActual } from '../lib/store'
+import { adaptacion, NOMBRE_ZONA } from '../lib/lesiones'
 
 export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav; onBack: () => void }) {
   const estado = useEstado()
@@ -56,6 +57,21 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
           )}
         </div>
       </Card>
+
+      {(() => {
+        const ad = adaptacion(estado, s.id)
+        if (!ad.length) return null
+        const a = ad[0]
+        return (
+          <div className="flex flex-col gap-1 rounded-2xl border border-red-400/40 bg-red-500/10 px-3.5 py-3">
+            <span className="text-xs font-semibold text-red-300">CON TU LESIÓN DE {NOMBRE_ZONA[a.zona].toUpperCase()}</span>
+            <span className="text-[13px]">
+              {a.evitar ? <b>Mejor no entrenarla por ahora.</b> : <b>Entrena como mucho {s.progresiones[a.max!]}.</b>} {a.motivo}.
+              {a.alternativa && ` Alternativa: ${a.alternativa}.`}
+            </span>
+          </div>
+        )
+      })()}
 
       {/* Estado del paso actual y aviso de subir de nivel */}
       {listo ? (
@@ -155,6 +171,14 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
           </>
         )
       })()}
+
+      <button onClick={() => nav.ficha(s.id)} className="flex items-center gap-3 rounded-2xl bg-card px-3.5 py-3 text-left">
+        <span className="flex flex-1 flex-col">
+          <span className="text-[15px] font-semibold">Enseñar esta skill</span>
+          <span className="text-xs text-muted">Pásale a un amigo los pasos, cómo se hace cada uno y cuándo avanzar</span>
+        </span>
+        <IconChevron className="text-muted" />
+      </button>
 
       {registros.length > 0 && (
         <>

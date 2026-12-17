@@ -13,6 +13,7 @@ import { DIAS_ENTRE_TESTS } from '../lib/tests'
 import Fuerza from './Fuerza'
 import HoldTimer from '../components/HoldTimer'
 import { calentamientoPara } from '../data/calentamiento'
+import { lesionesActivas, REHAB } from '../lib/lesiones'
 
 type Seg = 'hoy' | 'fuerza'
 
@@ -88,6 +89,21 @@ function Hoy({ nav }: { nav: Nav }) {
         <Stat valor={semanas} label={semanas === 1 ? 'semana activa' : 'semanas activas'} />
         <Stat valor={`${seriesHechas}/${totalSeries}`} label="series hoy" />
       </div>
+
+      {rutina.lesion && (
+        <div className="flex flex-col gap-1.5 rounded-2xl border border-red-400/40 bg-red-500/10 px-3.5 py-3">
+          <span className="text-xs font-semibold text-red-300">RUTINA ADAPTADA · LESIÓN DE {rutina.lesion.zonas.join(' Y ').toUpperCase()}</span>
+          <span className="text-[13px] text-fg">
+            {rutina.lesion.quitadas.length ? `Fuera hoy: ${rutina.lesion.quitadas.join(', ')}. ` : ''}Las skills que cargan esa zona bajan a una progresión más suave. Para con cualquier dolor.
+          </span>
+          <span className="text-[12px] text-muted">
+            Suma: {[...new Set(lesionesActivas(estado).flatMap((l) => REHAB[l.zona]))].slice(0, 4).join(' · ')}
+          </span>
+          <button onClick={() => nav.irA('perfil')} className="self-start text-xs text-muted underline">
+            Ver o dar de alta en Perfil › Lesiones
+          </button>
+        </div>
+      )}
 
       {rutina.deload && estado.deload && (
         <div className="flex flex-col gap-2 rounded-2xl border border-accent/40 bg-goal px-3.5 py-3">

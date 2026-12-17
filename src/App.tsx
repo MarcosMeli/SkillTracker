@@ -9,6 +9,7 @@ import LogroToast from './components/LogroToast'
 import HoldTimer from './components/HoldTimer'
 import RepCounter from './components/RepCounter'
 import Onboarding from './screens/Onboarding'
+import FichaSkill from './components/FichaSkill'
 import { getEstado, necesitaOnboarding, useEstado } from './lib/store'
 import { metricaNivel, getSkill } from './lib/catalogo'
 import Perfil from './screens/Perfil'
@@ -28,6 +29,8 @@ export interface Nav {
   reps: (skillId: string, nivel: number) => void
   comparar: (skillId?: string, nivel?: number) => void
   amigos: () => void
+  /** modo enseñar: ficha de la skill para compartir */
+  ficha: (skillId: string) => void
   /** repetir el test inicial */
   onboarding: () => void
 }
@@ -35,8 +38,10 @@ export interface Nav {
 // Accesos rápidos (atajos del icono de la app): ?accion=registrar | hold, ?tab=rutina
 const params = new URLSearchParams(window.location.search)
 const accion = params.get('accion')
+// ?ficha=<skillId>: ficha de una skill que te pasó un amigo (modo enseñar)
+const fichaInicial = params.get('ficha')
 const tabInicial = (params.get('tab') as Tab | null) ?? 'progreso'
-if (accion || params.get('tab')) history.replaceState(null, '', window.location.pathname)
+if (accion || params.get('tab') || fichaInicial) history.replaceState(null, '', window.location.pathname)
 
 /** Skill de holds más reciente (para abrir el cronómetro directo). */
 function holdReciente(): { skillId: string; nivel: number } {
@@ -56,6 +61,7 @@ export default function App() {
   const [video, setVideo] = useState<{ skillId?: string; nivel?: number } | null>(null)
   const [amigos, setAmigos] = useState(false)
   const [reps, setReps] = useState<{ skillId: string; nivel: number } | null>(null)
+  const [ficha, setFicha] = useState<{ skillId: string; recibida?: boolean } | null>(fichaInicial && getSkill(fichaInicial) ? { skillId: fichaInicial, recibida: true } : null)
   const estado = useEstado()
   // 'auto': primera vez en el dispositivo; 'manual': repetir el test desde Perfil
   const [onboarding, setOnboarding] = useState<'auto' | 'manual' | null>(() => (necesitaOnboarding(getEstado()) ? 'auto' : null))
@@ -76,6 +82,7 @@ export default function App() {
     },
     hold: (id, nivel, camara) => setHold({ skillId: id, nivel, camara }),
     reps: (id, nivel) => setReps({ skillId: id, nivel }),
+    ficha: (id) => setFicha({ skillId: id }),
     comparar: (id, nivel) => setVideo({ skillId: id, nivel }),
     onboarding: () => setOnboarding('manual'),
     amigos: () => {
@@ -86,6 +93,8 @@ export default function App() {
 
   // si llega un perfil por sincronización mientras está abierto el test, se cierra solo
   const mostrarOnboarding = onboarding === 'manual' || (onboarding === 'auto' && necesitaOnboarding(estado))
+  // quien abre una ficha compartida la ve antes que nada (también antes del test inicial)
+  if (ficha?.recibida) return <FichaSkill skillId={ficha.skillId} recibida onClose={() => setFicha(null)} />
   if (mostrarOnboarding)
     return (
       <div className="mx-auto flex h-full max-w-[520px] flex-col">
@@ -133,6 +142,7 @@ export default function App() {
 
       {sheet && <Registrar inicial={sheet} onClose={() => setSheet(null)} />}
       {hold && <HoldTimer skillId={hold.skillId} nivel={hold.nivel} inicialCamara={hold.camara} onClose={() => setHold(null)} />}
+      {ficha && <FichaSkill skillId={ficha.skillId} onClose={() => setFicha(null)} />}
       {reps && <RepCounter skillId={reps.skillId} nivel={reps.nivel} onClose={() => setReps(null)} />}
       {video && <VideoComparar skillId={video.skillId} nivel={video.nivel} onClose={() => setVideo(null)} />}
       <LogroToast onAbrirSkill={nav.abrirSkill} />
