@@ -3,6 +3,7 @@ import type { Nav } from '../App'
 import { IconCheck, IconChevron } from '../components/Icons'
 import { Bar } from '../components/Ring'
 import { Header, Screen, Segmented } from '../components/ui'
+import { BotonGuiaAgarres } from '../components/Tecnica'
 import Arbol from '../components/Arbol'
 import { catalogo, esMovilidad, GRUPOS, gruposDeSkill, movilidad } from '../lib/catalogo'
 import { avanceSkill, listoParaAvanzar } from '../lib/progreso'
@@ -72,6 +73,7 @@ export default function Skills({ nav }: { nav: Nav }) {
           )
         })}
       </div>
+      <BotonGuiaAgarres />
       </>
       )}
     </Screen>

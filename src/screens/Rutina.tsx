@@ -5,7 +5,7 @@ import NotaSheet from '../components/NotaSheet'
 import TestSheet from '../components/TestSheet'
 import { Card, Header, Screen, SectionTitle, Segmented } from '../components/ui'
 import { unidad } from '../lib/catalogo'
-import { rutinaDelDia, type Bloque } from '../lib/rutina'
+import { alternativas, aplicarCambios, fuerzaDe, reemplazarBloque, rutinaDelDia, type Bloque } from '../lib/rutina'
 import { descartarDeload, diasEntrenados, rachaDias, rachaSemanas, sugerirDeload } from '../lib/sesiones'
 import { soportaPose } from '../lib/pose'
 import { diaDe, getEstado, guardarDeload, registrar, useEstado } from '../lib/store'
@@ -14,6 +14,11 @@ import Fuerza from './Fuerza'
 import HoldTimer from '../components/HoldTimer'
 import { calentamientoPara } from '../data/calentamiento'
 import { lesionesActivas, REHAB } from '../lib/lesiones'
+import { descansoInteligente, esfuerzoEstimado, ESFUERZOS, type Esfuerzo } from '../lib/descanso'
+import TempoPlayer from '../components/TempoPlayer'
+import TarjetaSorpresa from '../components/Sorpresa'
+import CongelarRacha from '../components/Congelar'
+import { AvisoBalance } from '../components/Balance'
 import Tendones from './Tendones'
 import { TarjetaGtg } from '../components/Gtg'
 import { TarjetaFlows } from '../components/Flows'
@@ -49,25 +54,39 @@ export default function Rutina({ nav }: { nav: Nav }) {
 
 const KEY = () => `skilltracker:series:${diaDe(new Date())}`
 
+const KEY_CAMBIOS = () => KEY() + ':cambios'
+const leerCambios = (): Record<string, string> => JSON.parse(localStorage.getItem(KEY_CAMBIOS()) ?? '{}')
+/** Rutina del día con los ejercicios que cambiaste hoy. */
+const rutinaConCambios = () => aplicarCambios(getEstado(), rutinaDelDia(getEstado()), leerCambios())
+
+/** Descanso en marcha: `extra` son los segundos añadidos a mano. */
+interface DescansoActivo {
+  inicio: number
+  base: number
+  esfuerzo: Esfuerzo
+  extra: number
+}
+
 function Hoy({ nav }: { nav: Nav }) {
   const estado = useEstado()
   // la rutina se fija al abrir la pantalla para que no cambie mientras registras series
-  const [rutina, setRutina] = useState(() => rutinaDelDia(estado))
+  const [rutina, setRutina] = useState(rutinaConCambios)
   const [sugerencia, setSugerencia] = useState(() => sugerirDeload(estado))
   const empezarDeload = () => {
     const desde = diaDe(new Date())
     const hasta = diaDe(new Date(Date.now() + 6 * 86400000))
     guardarDeload({ desde, hasta, motivo: sugerencia?.motivo ?? 'Elegida a mano' })
     setSugerencia(null)
-    setRutina(rutinaDelDia(getEstado()))
+    setRutina(rutinaConCambios())
   }
   const terminarDeload = () => {
     const d = getEstado().deload
     if (d) guardarDeload({ ...d, cancelado: true })
-    setRutina(rutinaDelDia(getEstado()))
+    setRutina(rutinaConCambios())
   }
   const [hechas, setHechas] = useState<Record<string, number>>(() => JSON.parse(localStorage.getItem(KEY()) ?? '{}'))
-  const [descanso, setDescanso] = useState<{ fin: number; total: number } | null>(null)
+  const [descanso, setDescanso] = useState<DescansoActivo | null>(null)
+  const [tempo, setTempo] = useState<(Bloque & { valor: number }) | null>(null)
   const [nota, setNota] = useState(false)
   const [test, setTest] = useState(false)
   const [hold, setHold] = useState<(Bloque & { camara?: boolean }) | null>(null)
@@ -89,11 +108,22 @@ function Hoy({ nav }: { nav: Nav }) {
   const totalSeries = rutina.bloques.reduce((a, b) => a + b.series, 0)
   const seriesHechas = rutina.bloques.reduce((a, b) => a + Math.min(b.series, hechas[b.skill.id] ?? 0), 0)
 
+  const descansar = (b: Bloque, valor: number) => setDescanso({ inicio: Date.now(), base: b.descanso, esfuerzo: esfuerzoEstimado(valor, b.meta), extra: 0 })
+  const cambiar = (b: Bloque) => {
+    const nuevo = reemplazarBloque(estado, rutina.bloques, b, rutina.deload)
+    if (!nuevo) return
+    const original = b.original ?? b.skill.id
+    const { [original]: _, ...resto } = leerCambios()
+    localStorage.setItem(KEY_CAMBIOS(), JSON.stringify(nuevo.original ? { ...resto, [original]: nuevo.skill.id } : resto))
+    const bloques = rutina.bloques.map((x) => (x === b ? nuevo : x))
+    setRutina({ ...rutina, bloques, fuerza: fuerzaDe(bloques, rutina.deload) })
+  }
+
   const serieHecha = (b: Bloque, valor: number) => {
     registrar(b.skill.id, b.nivel, valor)
     const n = (hechas[b.skill.id] ?? 0) + 1
     setHechas({ ...hechas, [b.skill.id]: n })
-    if (n < b.series || seriesHechas + 1 < totalSeries) setDescanso({ fin: Date.now() + b.descanso * 1000, total: b.descanso })
+    if (n < b.series || seriesHechas + 1 < totalSeries) descansar(b, valor)
   }
 
   return (
@@ -103,6 +133,7 @@ function Hoy({ nav }: { nav: Nav }) {
         <Stat valor={semanas} label={semanas === 1 ? 'semana activa' : 'semanas activas'} />
         <Stat valor={`${seriesHechas}/${totalSeries}`} label="series hoy" />
       </div>
+      <CongelarRacha />
 
       {rutina.lesion && (
         <div className="flex flex-col gap-1.5 rounded-2xl border border-red-400/40 bg-red-500/10 px-3.5 py-3">
@@ -166,6 +197,8 @@ function Hoy({ nav }: { nav: Nav }) {
         </div>
       )}
 
+      <AvisoBalance estado={estado} onAbrir={nav.abrirSkill} />
+      <TarjetaSorpresa estado={estado} onRegistrar={nav.registrar} />
       <TarjetaOxido estado={estado} onRegistrar={nav.registrar} />
       <TarjetaGtg estado={estado} onAbrir={nav.abrirSkill} />
       <TarjetaFlows estado={estado} />
@@ -199,9 +232,9 @@ function Hoy({ nav }: { nav: Nav }) {
       </Card>
 
       <SectionTitle>Rutina de hoy</SectionTitle>
-      <p className="-mt-2 m-0 text-[13px] text-muted">Generada a partir de tus objetivos. Toca "Serie hecha" al terminar cada serie y arranca el descanso.</p>
+      <p className="-mt-2 m-0 text-[13px] text-muted">Generada a partir de tus objetivos. Toca "Serie hecha" al terminar cada serie y arranca un descanso según el esfuerzo.</p>
       {rutina.bloques.map((b) => (
-        <BloqueCard key={`${b.skill.id}:${b.nivel}:${b.meta}`} b={b} hechas={hechas[b.skill.id] ?? 0} onSerie={(v) => serieHecha(b, v)} onAbrir={() => nav.abrirSkill(b.skill.id)} onHold={(camara) => setHold({ ...b, camara })} />
+        <BloqueCard key={`${b.skill.id}:${b.nivel}:${b.meta}`} b={b} hechas={hechas[b.skill.id] ?? 0} onSerie={(v) => serieHecha(b, v)} onAbrir={() => nav.abrirSkill(b.skill.id)} onHold={(camara) => setHold({ ...b, camara })} onTempo={(valor) => setTempo({ ...b, valor })} onCambiar={b.original || alternativas(estado, b.skill, rutina.bloques.map((x) => x.skill.id)).length ? () => cambiar(b) : undefined} />
       ))}
 
       {rutina.fuerza.length > 0 && (
@@ -258,7 +291,29 @@ function Hoy({ nav }: { nav: Nav }) {
       )}
 
       {guiada && <RutinaGuiada rutina={guiada} onClose={() => setGuiada(null)} />}
-      {descanso && <Descanso {...descanso} onFin={() => setDescanso(null)} onMas={() => setDescanso({ fin: descanso.fin + 30000, total: descanso.total + 30 })} />}
+      {descanso && (
+        <Descanso
+          key={descanso.inicio}
+          inicio={descanso.inicio}
+          total={descansoInteligente(descanso.base, descanso.esfuerzo) + descanso.extra}
+          esfuerzo={descanso.esfuerzo}
+          onEsfuerzo={(esfuerzo) => setDescanso({ ...descanso, esfuerzo })}
+          onFin={() => setDescanso(null)}
+          onMas={() => setDescanso({ ...descanso, extra: descanso.extra + 30 })}
+        />
+      )}
+      {tempo && (
+        <TempoPlayer
+          skillId={tempo.skill.id}
+          nivel={tempo.nivel}
+          reps={tempo.valor}
+          onClose={() => setTempo(null)}
+          onGuardar={(n) => {
+            serieHecha(tempo, n)
+            setTempo(null)
+          }}
+        />
+      )}
       {nota && <NotaSheet onClose={() => setNota(false)} />}
       {test && <TestSheet onClose={() => setTest(false)} />}
       {hold && (
@@ -272,7 +327,7 @@ function Hoy({ nav }: { nav: Nav }) {
             if (ultimo && ultimo.skillId === hold.skill.id && Date.now() - new Date(ultimo.fecha).getTime() < 3000) {
               const n = (hechas[hold.skill.id] ?? 0) + 1
               setHechas({ ...hechas, [hold.skill.id]: n })
-              if (n < hold.series) setDescanso({ fin: Date.now() + hold.descanso * 1000, total: hold.descanso })
+              if (n < hold.series) descansar(hold, ultimo.valor)
             }
             setHold(null)
           }}
@@ -305,19 +360,26 @@ function Stat({ valor, label }: { valor: number | string; label: string }) {
   )
 }
 
-function BloqueCard({ b, hechas, onSerie, onAbrir, onHold }: { b: Bloque; hechas: number; onSerie: (v: number) => void; onAbrir: () => void; onHold: (camara?: boolean) => void }) {
+function BloqueCard({ b, hechas, onSerie, onAbrir, onHold, onTempo, onCambiar }: { b: Bloque; hechas: number; onSerie: (v: number) => void; onAbrir: () => void; onHold: (camara?: boolean) => void; onTempo: (reps: number) => void; onCambiar?: () => void }) {
   const [valor, setValor] = useState(b.meta)
   const completo = hechas >= b.series
   const paso = b.metrica === 'segundos' ? 5 : 1
   return (
     <Card className={`flex flex-col gap-3 p-3.5 ${completo ? 'opacity-70' : ''}`}>
-      <button onClick={onAbrir} className="flex flex-col gap-0.5 text-left">
+      <div className="flex items-start gap-2">
+      <button onClick={onAbrir} className="flex flex-1 flex-col gap-0.5 text-left">
         <span className="text-xs font-semibold text-accent-soft">{b.motivo.toUpperCase()}</span>
         <span className="text-[15px] font-semibold">{b.skill.progresiones[b.nivel]}</span>
         <span className="text-xs text-muted">
           {b.skill.nombre} · {b.series} × {b.meta} {unidad({ metrica: b.metrica }, b.meta)} · descanso {Math.round(b.descanso / 60 * 10) / 10} min
         </span>
       </button>
+      {onCambiar && hechas === 0 && (
+        <button onClick={onCambiar} aria-label={`Cambiar ${b.skill.nombre} por otro que trabaje lo mismo`} className="h-9 shrink-0 rounded-full bg-card-2 px-3 text-xs font-semibold">
+          Cambiar
+        </button>
+      )}
+      </div>
       <div className="flex items-center gap-2">
         {Array.from({ length: b.series }, (_, i) => (
           <span key={i} className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${i < hechas ? 'bg-accent text-accent-ink' : 'bg-card-2 text-muted'}`}>
@@ -341,6 +403,11 @@ function BloqueCard({ b, hechas, onSerie, onAbrir, onHold }: { b: Bloque; hechas
       </div>
       {!completo ? (
         <div className="flex gap-2">
+          {b.metrica === 'reps' && (
+            <button onClick={() => onTempo(valor)} className="h-11 flex-1 rounded-xl bg-card-2 text-sm font-semibold">
+              Tempo
+            </button>
+          )}
           {b.metrica === 'segundos' && (
             <button onClick={() => onHold()} className="h-11 flex-1 rounded-xl bg-card-2 text-sm font-semibold">
               Manos libres
@@ -362,7 +429,8 @@ function BloqueCard({ b, hechas, onSerie, onAbrir, onHold }: { b: Bloque; hechas
   )
 }
 
-function Descanso({ fin, total, onFin, onMas }: { fin: number; total: number; onFin: () => void; onMas: () => void }) {
+function Descanso({ inicio, total, esfuerzo, onEsfuerzo, onFin, onMas }: { inicio: number; total: number; esfuerzo: Esfuerzo; onEsfuerzo: (e: Esfuerzo) => void; onFin: () => void; onMas: () => void }) {
+  const fin = inicio + total * 1000
   const [ahora, setAhora] = useState(Date.now())
   const avisado = useRef(false)
   const restante = Math.max(0, Math.ceil((fin - ahora) / 1000))
@@ -371,6 +439,7 @@ function Descanso({ fin, total, onFin, onMas }: { fin: number; total: number; on
     return () => clearInterval(t)
   }, [])
   useEffect(() => {
+    if (restante > 0) avisado.current = false
     if (restante === 0 && !avisado.current) {
       avisado.current = true
       navigator.vibrate?.([200, 100, 200])
@@ -396,7 +465,7 @@ function Descanso({ fin, total, onFin, onMas }: { fin: number; total: number; on
       </div>
       <div className="flex items-center gap-3 px-3.5 py-3">
         <div className="flex flex-1 flex-col">
-          <span className="text-xs text-muted">{restante > 0 ? 'Descanso' : '¡A por la siguiente serie!'}</span>
+          <span className="text-xs text-muted">{restante > 0 ? 'Descanso · ¿cómo fue la serie?' : '¡A por la siguiente serie!'}</span>
           <span className="text-2xl font-bold tabular-nums">
             {mm}:{ss}
           </span>
@@ -407,6 +476,13 @@ function Descanso({ fin, total, onFin, onMas }: { fin: number; total: number; on
         <button onClick={onFin} className="h-10 rounded-xl bg-accent px-3.5 text-sm font-semibold text-accent-ink">
           {restante > 0 ? 'Saltar' : 'Listo'}
         </button>
+      </div>
+      <div className="flex items-center gap-1.5 px-3.5 pb-3" role="group" aria-label="¿Cómo fue la serie?">
+        {ESFUERZOS.map((e) => (
+          <button key={e.id} onClick={() => onEsfuerzo(e.id)} aria-pressed={e.id === esfuerzo} className={`h-9 flex-1 rounded-full text-xs ${e.id === esfuerzo ? 'bg-accent font-semibold text-accent-ink' : 'bg-card text-muted'}`}>
+            {e.nombre}
+          </button>
+        ))}
       </div>
     </div>
   )

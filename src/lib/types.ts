@@ -48,6 +48,23 @@ export interface Registro {
   modo?: ModoIntervalo
   /** total de reps (o segundos) de toda la sesión de intervalos */
   total?: number
+  /** banda elástica usada (1 fina … 5 muy fuerte); sin campo = sin banda */
+  banda?: number
+  /** duración de cada rep medida con la cámara, en décimas de segundo */
+  repDs?: number[]
+}
+
+/** Racha congelada por viaje, enfermedad…: esos días no rompen la racha. */
+export interface Congelacion {
+  id: string
+  /** YYYY-MM-DD, ambos incluidos */
+  desde: string
+  hasta: string
+  motivo: 'viaje' | 'enfermedad' | 'otro'
+  /** true si se canceló */
+  cancelada?: boolean
+  /** última edición, para fusionar */
+  fecha: string
 }
 
 export type ModoIntervalo = 'emom' | 'amrap' | 'tabata' | 'escalera'
@@ -169,6 +186,7 @@ export interface Estado {
   /** sesiones de tendones por día: ids de tendón trabajados */
   tendonesLog?: Record<string, { ids: string[]; fecha: string }>
   flows?: Flow[]
+  congelados?: Congelacion[]
   /** fecha en que se hizo (o se saltó) el test inicial */
   onboarding?: string
 }

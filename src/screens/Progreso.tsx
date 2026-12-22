@@ -11,12 +11,15 @@ import { avisoSobrecarga, rachaDias, rachaSemanas, resumenSemanal, SERIES_OBJETI
 import { compartirImagen, imagenProgreso } from '../lib/compartir'
 import Calendario from '../components/Calendario'
 import NotaSheet from '../components/NotaSheet'
+import Tiempo from '../components/Tiempo'
+import TarjetaRango from '../components/Rango'
+import { TarjetaBalance } from '../components/Balance'
 import Badge from '../components/Badge'
 import { LOGROS } from '../lib/logros'
 import { comparar, resumenTiers, TIERS } from '../lib/estandares'
 import type { GrupoId } from '../lib/types'
 
-type Seg = 'cuerpo' | 'skills' | 'historial' | 'logros'
+type Seg = 'cuerpo' | 'tiempo' | 'skills' | 'historial' | 'logros'
 
 // recuerda la pestaña al volver de una skill (p. ej. desde Logros)
 let segGuardado: Seg = 'cuerpo'
@@ -40,6 +43,7 @@ export default function Progreso({ nav }: { nav: Nav }) {
       <Segmented
         opciones={[
           { id: 'cuerpo', label: 'Cuerpo' },
+          { id: 'tiempo', label: 'Tiempo' },
           { id: 'skills', label: 'Skills' },
           { id: 'historial', label: 'Historial' },
           { id: 'logros', label: 'Logros' },
@@ -48,11 +52,16 @@ export default function Progreso({ nav }: { nav: Nav }) {
         onChange={setSeg}
       />
       {seg === 'cuerpo' && <Cuerpo nav={nav} />}
+      {seg === 'tiempo' && <TiempoTab nav={nav} />}
       {seg === 'skills' && <MisSkills nav={nav} />}
       {seg === 'historial' && <Historial nav={nav} />}
       {seg === 'logros' && <Logros nav={nav} />}
     </Screen>
   )
+}
+
+function TiempoTab({ nav }: { nav: Nav }) {
+  return <Tiempo estado={useEstado()} onAbrir={nav.abrirSkill} />
 }
 
 function Cuerpo({ nav }: { nav: Nav }) {
@@ -208,6 +217,9 @@ function Cuerpo({ nav }: { nav: Nav }) {
           ))}
         </Card>
       )}
+
+      <TarjetaRango estado={estado} />
+      <TarjetaBalance estado={estado} onAbrir={nav.abrirSkill} />
 
       {obj && (
         <div className="flex items-center gap-3 rounded-2xl bg-goal px-3.5 py-3">

@@ -114,7 +114,7 @@ export function anguloArticulacion(lm: Punto[], art: Articulacion): number | nul
   return l.reduce((m, x) => (x.vis > m.vis ? x : m)).ang
 }
 
-export type EventoRep = { tipo: 'rep'; n: number } | { tipo: 'parcial' } | { tipo: 'listo' } | null
+export type EventoRep = { tipo: 'rep'; n: number; /** lo que duró la rep, si se pasó el tiempo */ ms: number } | { tipo: 'parcial' } | { tipo: 'listo' } | null
 
 /** Máquina de estados sobre un ángulo: inicio → extremo → inicio = 1 rep. */
 class Maquina {
@@ -126,12 +126,13 @@ class Maquina {
   minHistorico = 180
   private suave: number | null = null
   private minimo = 180
+  private salida = 0
   private regla: ReglaReps
   constructor(regla: ReglaReps) {
     this.regla = regla
   }
 
-  paso(ang: number | null): EventoRep {
+  paso(ang: number | null, t = 0): EventoRep {
     if (ang === null) return null
     // suavizado exponencial para quitar el temblor del detector
     this.suave = this.suave === null ? ang : this.suave * 0.6 + ang * 0.4
@@ -150,6 +151,7 @@ class Maquina {
         if (a < alto - 10) {
           this.fase = 'bajando'
           this.minimo = a
+          this.salida = t
         }
         return null
       case 'bajando':
@@ -168,7 +170,7 @@ class Maquina {
         if (a > alto) {
           this.fase = 'inicio'
           this.reps++
-          return { tipo: 'rep', n: this.reps }
+          return { tipo: 'rep', n: this.reps, ms: t - this.salida }
         }
         return null
     }
@@ -202,17 +204,18 @@ export class ContadorReps {
     return this.m[this.lider].angulo
   }
 
-  paso(ang: number | null): EventoRep {
-    return this.m[0].paso(ang)
+  paso(ang: number | null, t = 0): EventoRep {
+    return this.m[0].paso(ang, t)
   }
 
-  pasoPose(lm: Punto[]): EventoRep {
+  /** `t`: instante del fotograma en ms, para medir cuánto dura cada rep */
+  pasoPose(lm: Punto[], t = 0): EventoRep {
     if ((this.regla.lado ?? 'visible') === 'visible') {
       this.lider = 0
-      return this.m[0].paso(anguloArticulacion(lm, this.regla.articulacion))
+      return this.m[0].paso(anguloArticulacion(lm, this.regla.articulacion), t)
     }
     const lados = angulosPorLado(lm, this.regla.articulacion)
-    const ev = lados.map((l, i) => this.m[i].paso(l.ang))
+    const ev = lados.map((l, i) => this.m[i].paso(l.ang, t))
     // la pierna que trabaja: la que lleva más reps; si empatan, la que se flexiona más
     const [a, b] = this.m
     this.lider = a.reps !== b.reps ? (a.reps > b.reps ? 0 : 1) : a.minHistorico <= b.minHistorico ? 0 : 1

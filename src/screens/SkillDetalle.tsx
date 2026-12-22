@@ -15,6 +15,10 @@ import { soportaReps } from '../lib/reps'
 import { REQUISITOS_MOVILIDAD } from '../data/movilidad'
 import { cargaNivel, type Carga } from '../lib/carga'
 import { pesoActual } from '../lib/store'
+import { AgarreSkill, ErroresComunes } from '../components/Tecnica'
+import { BandasSkill } from '../components/Bandas'
+import { bandaPorId } from '../lib/bandas'
+import { resumenVelocidad } from '../lib/velocidad'
 import QueFalta from '../components/QueFalta'
 import { etiquetaCalidad } from '../lib/calidad'
 import { etiquetaModo } from '../lib/intervalos'
@@ -212,6 +216,8 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
         </>
       )}
 
+      <BandasSkill estado={estado} skillId={s.id} />
+
       <SectionTitle>Progresiones</SectionTitle>
       <div className="flex flex-col gap-2">
         {s.progresiones.map((p, i) => {
@@ -296,6 +302,9 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
         .
       </p>
 
+      <ErroresComunes skillId={s.id} />
+      <AgarreSkill skillId={s.id} />
+
       <SectionTitle>Músculos</SectionTitle>
       <Card className="flex flex-col gap-2.5 p-3.5">
         <div className="flex flex-wrap gap-1.5">{s.primarios.map((mu) => musculo(mu, 'p'))}</div>
@@ -340,6 +349,8 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
                     {fechaCorta(r.fecha)}
                     {r.modo && ` · ${etiquetaModo(r.modo)}${r.total ? `, ${r.total} en total` : ''}`}
                     {r.calidad !== undefined && ` · calidad ${r.calidad} (${etiquetaCalidad(r.calidad).toLowerCase()})`}
+                    {r.banda && ` · banda ${bandaPorId(r.banda)?.nombre.toLowerCase()}`}
+                    {r.repDs && resumenVelocidad(r.repDs) && ` · ${resumenVelocidad(r.repDs)}`}
                   </span>
                 </span>
                 <span className="text-sm font-semibold">

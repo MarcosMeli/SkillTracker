@@ -4,7 +4,8 @@ import { IconChevron } from '../components/Icons'
 import { TEMAS, getTema } from '../lib/tema'
 import { csv, descargar as descargarArchivo, NOMBRE_ATAJO, sesiones, tcx, urlAtajo } from '../lib/salud'
 import { Card, Header, Screen, SectionTitle } from '../components/ui'
-import { exportar, guardarCuerpo, guardarEstilo, guardarRecordatorio, guardarTema, importar, pesoActual, registrarPeso, reiniciar, useEstado } from '../lib/store'
+import CopiaSeguridad from '../components/Copia'
+import { guardarCuerpo, guardarEstilo, guardarRecordatorio, guardarTema, pesoActual, registrarPeso, reiniciar, useEstado } from '../lib/store'
 import { COMPOSICIONES, fuerzaRelativa, imc, masaMagra } from '../lib/fuerza'
 import { icsRecordatorio } from '../lib/ics'
 import { cargaNivel, formatoKg, tonelajeSemanal } from '../lib/carga'
@@ -70,25 +71,6 @@ export default function Perfil({ nav }: { nav: Nav }) {
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
     setMsg('Abre el archivo descargado para añadir el recordatorio a tu calendario.')
-  }
-
-  const descargar = () => {
-    const blob = new Blob([exportar()], { type: 'application/json' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `skilltracker-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(a.href)
-  }
-
-  const subir = (f: File | undefined) => {
-    if (!f) return
-    f.text()
-      .then((t) => {
-        importar(t)
-        setMsg('Datos importados.')
-      })
-      .catch(() => setMsg('No se pudo importar el archivo.'))
   }
 
   const estadoSync: Record<string, string> = {
@@ -508,15 +490,9 @@ export default function Perfil({ nav }: { nav: Nav }) {
         <span>En iPhone: Atajos › nuevo atajo › "Abrir URL" con {window.location.origin + window.location.pathname}?accion=registrar y añádelo a inicio.</span>
       </Card>
 
-      <SectionTitle>Datos</SectionTitle>
+      <SectionTitle>Copia de seguridad y datos</SectionTitle>
       <Card className="flex flex-col">
-        <button onClick={descargar} className="border-b border-card-2 px-3.5 py-3 text-left text-sm">
-          Exportar copia (JSON)
-        </button>
-        <label className="cursor-pointer border-b border-card-2 px-3.5 py-3 text-sm">
-          Importar copia
-          <input type="file" accept="application/json" className="hidden" onChange={(e) => subir(e.target.files?.[0])} />
-        </label>
+        <CopiaSeguridad />
         <button onClick={nav.onboarding} className="border-b border-card-2 px-3.5 py-3 text-left text-sm">
           Repetir el test inicial
         </button>
