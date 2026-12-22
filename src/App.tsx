@@ -113,7 +113,7 @@ export default function App() {
     )
 
   return (
-    <div className="mx-auto flex h-full max-w-[520px] flex-col">
+    <div className="mx-auto flex h-full max-w-[520px] flex-col lg:max-w-none lg:flex-row-reverse">
       <main ref={mainRef} className="no-scrollbar flex-1 overflow-y-auto">
         {skillId ? (
           <SkillDetalle key={skillId} id={skillId} nav={nav} onBack={() => setSkillId(null)} />
@@ -130,13 +130,13 @@ export default function App() {
         )}
       </main>
 
-      <nav aria-label="Principal" className="pb-safe flex h-[76px] shrink-0 items-center justify-around border-t border-line bg-bar">
+      <nav aria-label="Principal" className="pb-safe flex h-[76px] shrink-0 items-center justify-around border-t border-line bg-bar lg:h-full lg:w-[232px] lg:flex-col lg:items-stretch lg:justify-start lg:gap-1 lg:border-t-0 lg:border-r lg:px-3 lg:pt-8">
         <TabBtn label="Progreso" activo={!skillId && !amigos && tab === 'progreso'} onClick={() => nav.irA('progreso')}><IconProgreso /></TabBtn>
         <TabBtn label="Skills" activo={!!skillId || tab === 'skills'} onClick={() => nav.irA('skills')}><IconSkills /></TabBtn>
         <button
           aria-label="Registrar marca"
           onClick={() => nav.registrar(skillId ?? undefined)}
-          className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-accent text-accent-ink active:scale-95 transition-transform"
+          className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-accent text-accent-ink active:scale-95 transition-transform lg:order-last lg:mt-4 lg:h-11 lg:w-full lg:rounded-xl"
         >
           <IconMas />
         </button>
@@ -159,7 +159,7 @@ function TabBtn({ label, activo, onClick, children }: { label: string; activo: b
     <button
       onClick={onClick}
       aria-current={activo ? 'page' : undefined}
-      className={`flex min-w-[56px] flex-col items-center gap-[3px] text-[11px] ${activo ? 'text-accent' : 'text-muted'}`}
+      className={`flex min-w-[56px] flex-col items-center gap-[3px] text-[11px] lg:h-11 lg:flex-row lg:gap-3 lg:rounded-xl lg:px-3 lg:text-sm ${activo ? 'text-accent lg:bg-card' : 'text-muted lg:hover:bg-card/60'}`}
     >
       {children}
       {label}

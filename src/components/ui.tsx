@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 export function Header({ titulo, derecha }: { titulo: string; derecha?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between">
+    <div className="screen-span flex items-center justify-between">
       <h1 className="m-0 text-[28px] font-bold tracking-[-0.4px]">{titulo}</h1>
       {derecha}
     </div>
@@ -11,7 +11,7 @@ export function Header({ titulo, derecha }: { titulo: string; derecha?: ReactNod
 
 export function Segmented<T extends string>({ opciones, valor, onChange }: { opciones: { id: T; label: string }[]; valor: T; onChange: (v: T) => void }) {
   return (
-    <div role="tablist" className="flex rounded-[10px] bg-card p-[3px]">
+    <div role="tablist" className="screen-span flex rounded-[10px] bg-card p-[3px] lg:max-w-md">
       {opciones.map((o) => (
         <button
           key={o.id}
@@ -41,7 +41,7 @@ export function SectionTitle({ children, derecha }: { children: ReactNode; derec
 }
 
 export function Screen({ children }: { children: ReactNode }) {
-  return <div className="pt-safe flex flex-col gap-3.5 px-4 pb-6">{children}</div>
+  return <div className="screen pt-safe flex flex-col gap-3.5 px-4 pb-6 lg:mx-auto lg:max-w-[1240px] lg:px-8">{children}</div>
 }
 
 export function fechaCorta(iso: string) {
