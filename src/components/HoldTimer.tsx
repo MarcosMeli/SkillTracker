@@ -3,6 +3,7 @@ import { IconX } from './Icons'
 import { getSkill } from '../lib/catalogo'
 import { guiaDe } from '../data/guias'
 import { cargarPose, evaluar, soportaPose, type Punto } from '../lib/pose'
+import { CalidadHold, consejoCalidad, etiquetaCalidad, soportaCalidad, type Calidad } from '../lib/calidad'
 import { registrar } from '../lib/store'
 import { decir, mantenerPantalla, pitido } from '../lib/voz'
 
@@ -22,6 +23,8 @@ export default function HoldTimer({ skillId, nivel, onClose, inicialCamara = fal
   const [camEstado, setCamEstado] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [enPos, setEnPos] = useState(false)
+  const calidadRef = useRef<CalidadHold | null>(null)
+  const [calidad, setCalidad] = useState<Calidad | null>(null)
   const inicio = useRef(0)
   const ultimoDicho = useRef(0)
   const soltar = useRef<() => void>(() => {})
@@ -78,7 +81,9 @@ export default function HoldTimer({ skillId, nivel, onClose, inicialCamara = fal
     const n = Math.floor((Date.now() - inicio.current) / 1000)
     setSeg(n)
     pitido(440, 400)
-    decir(`${n} segundos`)
+    const c = calidadRef.current?.resultado() ?? null
+    setCalidad(c)
+    decir(c ? `${n} segundos. Calidad ${c.total} sobre 100` : `${n} segundos`)
     setFase('fin')
   }
 
@@ -122,8 +127,10 @@ export default function HoldTimer({ skillId, nivel, onClose, inicialCamara = fal
                 pitido(1200, 300)
                 inicio.current = Date.now()
                 ultimoDicho.current = 0
+                calidadRef.current = new CalidadHold(skillId, nivel)
                 setFase('hold')
               }
+              if (faseRef.current === 'hold') calidadRef.current?.add(performance.now(), (res.landmarks[0] ?? []) as Punto[])
             } else if (faseRef.current === 'hold') {
               fuera ||= ahora
               if (ahora - fuera > 800) parar()
@@ -145,7 +152,7 @@ export default function HoldTimer({ skillId, nivel, onClose, inicialCamara = fal
   }, [camara])
 
   const guardar = () => {
-    if (seg > 0) registrar(skillId, nivel, seg)
+    if (seg > 0) registrar(skillId, nivel, seg, calidad ? { calidad: calidad.total } : {})
     onClose()
   }
 
@@ -194,6 +201,20 @@ export default function HoldTimer({ skillId, nivel, onClose, inicialCamara = fal
       </button>
 
       <div className="pb-safe flex flex-col gap-2 px-4 pb-4">
+        {fase === 'fin' && calidad && (
+          <div className="flex flex-col gap-2 rounded-2xl bg-card p-3.5">
+            <div className="flex items-baseline gap-2">
+              <span className="text-4xl font-bold text-accent tabular-nums">{calidad.total}</span>
+              <span className="text-sm text-muted">/ 100 · {etiquetaCalidad(calidad.total)}</span>
+            </div>
+            <div className="flex gap-4 text-[13px]">
+              <span>Línea del cuerpo <b>{calidad.linea}</b></span>
+              <span>Temblor <b>{calidad.temblor}</b></span>
+            </div>
+            <span className="text-xs text-muted">{consejoCalidad(calidad)}</span>
+          </div>
+        )}
+        {fase === 'fin' && camara && !calidad && soportaCalidad(skillId) && <span className="text-center text-xs text-muted">Hold demasiado corto para puntuar la calidad.</span>}
         {fase === 'listo' && (
           <>
             {!camara && (
@@ -224,6 +245,7 @@ export default function HoldTimer({ skillId, nivel, onClose, inicialCamara = fal
             <button
               onClick={() => {
                 setSeg(0)
+                setCalidad(null)
                 setFase('listo')
               }}
               className="h-12 rounded-2xl bg-card-2 text-sm font-semibold"

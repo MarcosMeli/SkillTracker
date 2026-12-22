@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { catalogo, getSkill, progresionesOriginales } from './catalogo'
-import type { ConfigGtg, Cuerpo, Deload, Estado, Lesion, NotaSesion, Recordatorio, Registro } from './types'
+import type { ConfigGtg, Cuerpo, Deload, Estado, Flow, Lesion, ModoIntervalo, NotaSesion, Recordatorio, Registro } from './types'
 
 const KEY = 'skilltracker:v1'
 const listeners = new Set<() => void>()
@@ -127,7 +127,7 @@ export function useEstado(): Estado {
 }
 
 /** Registra una marca: guarda en el historial y sube el nivel/valor si mejora. */
-export function registrar(skillId: string, nivel: number, valor: number, opts: { test?: boolean; lastre?: number; gtg?: boolean } = {}) {
+export function registrar(skillId: string, nivel: number, valor: number, opts: { test?: boolean; lastre?: number; gtg?: boolean; calidad?: number; modo?: ModoIntervalo; total?: number } = {}) {
   const fecha = ahora()
   const prev = estado.marcas[skillId]
   const mejora = !prev || nivel > prev.nivel || (nivel === prev.nivel && valor >= prev.valor)
@@ -135,6 +135,9 @@ export function registrar(skillId: string, nivel: number, valor: number, opts: {
   if (opts.test) r.test = true
   if (opts.lastre) r.lastre = opts.lastre
   if (opts.gtg) r.gtg = true
+  if (opts.calidad !== undefined) r.calidad = Math.round(opts.calidad)
+  if (opts.modo) r.modo = opts.modo
+  if (opts.total) r.total = opts.total
   setEstado({
     ...estado,
     marcas: mejora ? { ...estado.marcas, [skillId]: { nivel, valor, fecha } } : estado.marcas,
@@ -283,4 +286,18 @@ export function marcarTendonHoy(id: string) {
   const prev = estado.tendonesLog?.[dia]?.ids ?? []
   const ids = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
   setEstado({ ...estado, tendonesLog: { ...(estado.tendonesLog ?? {}), [dia]: { ids, fecha } }, actualizado: fecha })
+}
+
+/** Crea o actualiza un flow (por id). */
+export function guardarFlow(f: Omit<Flow, 'id' | 'fecha'> & { id?: string }): string {
+  const fecha = ahora()
+  const id = f.id ?? uid()
+  const resto = (estado.flows ?? []).filter((x) => x.id !== id)
+  setEstado({ ...estado, flows: [...resto, { ...f, id, fecha }], actualizado: fecha })
+  return id
+}
+
+export function borrarFlow(id: string) {
+  const fecha = ahora()
+  setEstado({ ...estado, flows: (estado.flows ?? []).filter((x) => x.id !== id), borrados: { ...(estado.borrados ?? {}), ['f:' + id]: fecha }, actualizado: fecha })
 }

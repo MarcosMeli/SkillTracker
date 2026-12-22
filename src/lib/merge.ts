@@ -90,6 +90,13 @@ export function fusionar(local: Estado, remoto: Estado): ResultadoFusion {
     for (const [k, v] of Object.entries(b)) if (!r[k] || v.fecha > r[k].fecha) r[k] = v
     return r
   }
+  // flows: unión por id, gana la edición más reciente; respeta borrados
+  const flowMap = new Map((local.flows ?? []).map((f) => [f.id, f]))
+  for (const f of remoto.flows ?? []) {
+    const x = flowMap.get(f.id)
+    if (!x || f.fecha > x.fecha) flowMap.set(f.id, f)
+  }
+  const flows = [...flowMap.values()].filter((f) => !borrados['f:' + f.id] || borrados['f:' + f.id] < f.fecha)
   const tendones = porFecha(local.tendones, remoto.tendones)
   const tendonesLog = porFecha(local.tendonesLog, remoto.tendonesLog)
 
@@ -112,6 +119,7 @@ export function fusionar(local: Estado, remoto: Estado): ResultadoFusion {
       rom,
       movilidad,
       tendones,
+      flows,
       tendonesLog,
       gtg: (local.gtg?.fecha ?? '') >= (remoto.gtg?.fecha ?? '') ? local.gtg : remoto.gtg,
       estilo: masReciente.estilo ?? local.estilo ?? remoto.estilo,
