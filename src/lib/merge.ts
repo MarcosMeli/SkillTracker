@@ -8,6 +8,20 @@ export interface ResultadoFusion {
   conflictos: number
 }
 
+/**
+ * Módulos: gana la edición más reciente, pero el nivel "Nuevo" puesto solo al estrenar un dispositivo
+ * no pisa lo elegido en el otro (ni a quien ya tenía datos y lo veía todo).
+ */
+function fusionarModulos(a: Estado, b: Estado): Estado['modulos'] {
+  const [x, y] = [a.modulos, b.modulos]
+  if (x && y) {
+    if (!!x.auto !== !!y.auto) return x.auto ? y : x
+    return x.fecha >= y.fecha ? x : y
+  }
+  const [m, otro] = x ? [x, b] : [y, a]
+  return m?.auto && otro.historial.length ? undefined : m
+}
+
 const max = (a?: string, b?: string) => ((a ?? '') > (b ?? '') ? a : b)
 
 /**
@@ -128,6 +142,7 @@ export function fusionar(local: Estado, remoto: Estado): ResultadoFusion {
       tendones,
       flows,
       congelados,
+      modulos: fusionarModulos(local, remoto),
       tendonesLog,
       gtg: (local.gtg?.fecha ?? '') >= (remoto.gtg?.fecha ?? '') ? local.gtg : remoto.gtg,
       estilo: masReciente.estilo ?? local.estilo ?? remoto.estilo,

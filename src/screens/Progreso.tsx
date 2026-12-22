@@ -12,6 +12,7 @@ import { useDesktop } from '../lib/desktop'
 import { compartirImagen, imagenProgreso } from '../lib/compartir'
 import Calendario from '../components/Calendario'
 import NotaSheet from '../components/NotaSheet'
+import { useModulos } from '../components/Modulos'
 import Tiempo from '../components/Tiempo'
 import TarjetaRango from '../components/Rango'
 import { TarjetaBalance } from '../components/Balance'
@@ -26,7 +27,9 @@ type Seg = 'cuerpo' | 'tiempo' | 'skills' | 'historial' | 'logros'
 let segGuardado: Seg = 'cuerpo'
 
 export default function Progreso({ nav }: { nav: Nav }) {
-  const [seg, setSegState] = useState<Seg>(segGuardado)
+  const on = useModulos()
+  const [segElegido, setSegState] = useState<Seg>(segGuardado)
+  const seg: Seg = (segElegido === 'tiempo' && !on('tiempo')) || (segElegido === 'logros' && !on('logros')) ? 'cuerpo' : segElegido
   const setSeg = (s: Seg) => {
     segGuardado = s
     setSegState(s)
@@ -47,10 +50,10 @@ export default function Progreso({ nav }: { nav: Nav }) {
       <Segmented
         opciones={[
           { id: 'cuerpo', label: 'Cuerpo' },
-          { id: 'tiempo', label: 'Tiempo' },
+          ...(on('tiempo') ? [{ id: 'tiempo' as const, label: 'Tiempo' }] : []),
           { id: 'skills', label: 'Skills' },
           { id: 'historial', label: 'Historial' },
-          { id: 'logros', label: 'Logros' },
+          ...(on('logros') ? [{ id: 'logros' as const, label: 'Logros' }] : []),
         ]}
         valor={seg}
         onChange={setSeg}
@@ -70,15 +73,16 @@ function TiempoTab({ nav, enTablero = false }: { nav: Nav; enTablero?: boolean }
   return <Tiempo inicial={enTablero ? 6 : 30} estado={useEstado()} onAbrir={nav.abrirSkill} />
 }
 
-/** Escritorio: las cinco pestañas del móvil a la vez, una por columna. */
+/** Escritorio: las pestañas del móvil a la vez, una por columna. */
 function Tablero({ nav }: { nav: Nav }) {
+  const on = useModulos()
   return (
     <div className="screen-span grid grid-cols-2 items-start gap-x-6 gap-y-8 xl:grid-cols-3 min-[100rem]:grid-cols-4">
       <Panel titulo="Cuerpo"><Cuerpo nav={nav} enTablero /></Panel>
-      <Panel titulo="Tiempo"><TiempoTab nav={nav} enTablero /></Panel>
+      {on('tiempo') && <Panel titulo="Tiempo"><TiempoTab nav={nav} enTablero /></Panel>}
       <Panel titulo="Mis skills"><MisSkills nav={nav} /></Panel>
       <Panel titulo="Historial"><Historial nav={nav} enTablero /></Panel>
-      <Panel titulo="Logros" className="col-span-2 min-[100rem]:col-span-4"><Logros nav={nav} /></Panel>
+      {on('logros') && <Panel titulo="Logros" className={on('tiempo') ? 'col-span-2 min-[100rem]:col-span-4' : 'xl:col-span-3 min-[100rem]:col-span-1'}><Logros nav={nav} /></Panel>}
     </div>
   )
 }
@@ -114,7 +118,9 @@ function Cuerpo({ nav, enTablero = false }: { nav: Nav; enTablero?: boolean }) {
     }
   }
   const toggle = (g: GrupoId) => setSel((s) => (s === g ? null : g))
-  const [vista, setVista] = useState<'progreso' | 'semana' | 'movilidad'>('progreso')
+  const on = useModulos()
+  const [vistaElegida, setVista] = useState<'progreso' | 'semana' | 'movilidad'>('progreso')
+  const vista = (vistaElegida === 'semana' && !on('balance')) || (vistaElegida === 'movilidad' && !on('movilidad')) ? 'progreso' : vistaElegida
   const mov = vista === 'movilidad'
   const pgMov = useMemo(() => porcentajePorGrupo(estado, movilidad), [estado])
   const pctMov = useMemo(() => porcentajeMovilidad(estado), [estado])
@@ -133,14 +139,14 @@ function Cuerpo({ nav, enTablero = false }: { nav: Nav; enTablero?: boolean }) {
           <span className="text-[13px] text-fg">{aviso.texto}</span>
         </div>
       )}
-      <div className="flex gap-1.5" role="tablist" aria-label="Vista del cuerpo">
+      {(on('balance') || on('movilidad')) && <div className="flex gap-1.5" role="tablist" aria-label="Vista del cuerpo">
         {(
           [
             ['progreso', 'Desbloqueado'],
             ['semana', 'Volumen'],
             ['movilidad', 'Movilidad'],
           ] as const
-        ).map(([id, label]) => (
+        ).filter(([id]) => (id === 'semana' ? on('balance') : id === 'movilidad' ? on('movilidad') : true)).map(([id, label]) => (
           <button
             key={id}
             role="tab"
@@ -151,7 +157,7 @@ function Cuerpo({ nav, enTablero = false }: { nav: Nav; enTablero?: boolean }) {
             {label}
           </button>
         ))}
-      </div>
+      </div>}
       <Card className="flex items-center gap-2 rounded-[20px] p-3.5">
         <div ref={bodyRef}>
           <Body pct={semana ? pctSemana : mov ? pgMov : pg} width={170} seleccionado={sel} onSelect={toggle} />
@@ -246,8 +252,8 @@ function Cuerpo({ nav, enTablero = false }: { nav: Nav; enTablero?: boolean }) {
         </Card>
       )}
 
-      <TarjetaRango estado={estado} />
-      <TarjetaBalance estado={estado} onAbrir={nav.abrirSkill} />
+      {on('logros') && <TarjetaRango estado={estado} />}
+      {on('balance') && <TarjetaBalance estado={estado} onAbrir={nav.abrirSkill} />}
 
       {obj && (
         <div className="flex items-center gap-3 rounded-2xl bg-goal px-3.5 py-3">
@@ -305,16 +311,17 @@ function MisSkills({ nav }: { nav: Nav }) {
   const estado = useEstado()
   const mias = catalogo.skills.filter((s) => estado.marcas[s.id]).sort((a, b) => avanceSkill(b, estado) - avanceSkill(a, estado))
   const tiers = resumenTiers(estado)
+  const on = useModulos()
   return (
     <>
-    <div className="grid grid-cols-4 gap-2">
+    {on('test') && <div className="grid grid-cols-4 gap-2">
       {TIERS.map((t, i) => (
         <div key={t} className="flex flex-col items-center gap-0.5 rounded-[14px] bg-card px-1 py-2.5">
           <span className="text-lg font-bold">{tiers[i]}</span>
           <span className="text-[11px] text-muted">{t}</span>
         </div>
       ))}
-    </div>
+    </div>}
     <Card className="flex flex-col">
       {mias.length === 0 && <p className="m-0 p-4 text-sm text-muted">Aún no desbloqueaste skills.</p>}
       {mias.map((s, i) => {
@@ -338,7 +345,7 @@ function MisSkills({ nav }: { nav: Nav }) {
             </div>
             {(() => {
               const c = comparar(s, estado)
-              return c && c.tier >= 0 ? <span className="text-xs font-semibold text-accent-soft">{TIERS[c.tier]}</span> : null
+              return on('test') && c && c.tier >= 0 ? <span className="text-xs font-semibold text-accent-soft">{TIERS[c.tier]}</span> : null
             })()}
           </button>
         )
@@ -354,6 +361,7 @@ const DIAS_TABLERO = 4
 function Historial({ nav, enTablero = false }: { nav: Nav; enTablero?: boolean }) {
   const estado = useEstado()
   const [notaDia, setNotaDia] = useState<string | null>(null)
+  const on = useModulos()
   const grupos = new Map<string, typeof estado.historial>()
   for (const r of estado.historial) {
     const k = diaDe(r.fecha)
@@ -385,9 +393,9 @@ function Historial({ nav, enTablero = false }: { nav: Nav; enTablero?: boolean }
         <div key={dia} className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between px-1">
             <span className="text-xs font-semibold text-muted uppercase">{fechaCorta(rs[0].fecha)}</span>
-            <button onClick={() => setNotaDia(dia)} className="h-7 text-xs text-accent">
+            {(nota || on('notas')) && <button onClick={() => setNotaDia(dia)} className="h-7 text-xs text-accent">
               {nota ? 'Editar notas' : 'Añadir notas'}
-            </button>
+            </button>}
           </div>
           {nota && (
             <div className="flex flex-wrap items-center gap-1.5 px-1 text-xs text-muted">

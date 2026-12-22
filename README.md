@@ -59,6 +59,7 @@ PWA para trackear las skills de calistenia que vas desbloqueando, sus progresion
 - **Skill sorpresa**: un reto al azar de tu nivel cada día.
 - **Rangos**: de Novato a Leyenda con XP calculada a partir de tus registros (no ocupa espacio extra).
 - **Congelar la racha**: por viaje o enfermedad; esos días no la rompen ni suman.
+- **Funciones por nivel** (Perfil › Funciones): Nuevo (lo esencial), Regular o Avanzado (todo), y cada módulo se enciende o apaga por separado. Se elige en el test inicial, la app propone subir a los 8 y a los 30 días de entreno, y apagar algo solo lo oculta. La lista está en `src/lib/modulos.ts`.
 - **Nombres calistenia o CrossFit** (Perfil): flexiones, dominadas, fondos… o push-ups, pull-ups, dips.
 - **Prueba de notificaciones** (temporal, en Perfil): pide permiso si hace falta y manda una notificación local al minuto.
 - **Perfil**: sincronización opcional con Supabase (enlace mágico por email), copia de seguridad en un archivo (al importar puedes juntarla con tus datos o reemplazarlos), volver al perfil inicial.

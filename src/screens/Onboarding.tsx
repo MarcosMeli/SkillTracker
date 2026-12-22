@@ -8,8 +8,9 @@ import { guiaDe } from '../data/guias'
 import { COMPOSICIONES } from '../lib/fuerza'
 import { porcentajePorGrupo, porcentajeTotal } from '../lib/progreso'
 import { RAMAS, REQUISITOS } from '../lib/requisitos'
+import { SelectorNivel } from '../components/Modulos'
 import { completarOnboarding, getEstado, saltarOnboarding, type ResultadoTest } from '../lib/store'
-import type { Composicion, Estado } from '../lib/types'
+import type { Composicion, Estado, NivelApp } from '../lib/types'
 import type { Tab } from '../App'
 
 /** Skills que se preguntan siempre; el resto va en "Más skills" de cada bloque. */
@@ -71,6 +72,7 @@ export default function Onboarding({ onFin, repetir = false }: { onFin: (destino
     const e = getEstado()
     return Object.fromEntries(Object.entries(e.marcas).map(([id, m]) => [id, { nivel: m.nivel, valor: m.valor ? String(m.valor) : '' }]))
   })
+  const [nivelApp, setNivelApp] = useState<NivelApp>('nuevo')
   const [mas, setMas] = useState<Record<string, boolean>>({})
 
   const deducidas = useMemo(() => deducir(resp), [resp])
@@ -91,7 +93,7 @@ export default function Onboarding({ onFin, repetir = false }: { onFin: (destino
   )
 
   const terminar = (destino?: Tab) => {
-    completarOnboarding(resultado)
+    completarOnboarding(repetir ? resultado : { ...resultado, nivelApp })
     onFin(destino)
   }
 
@@ -292,6 +294,13 @@ export default function Onboarding({ onFin, repetir = false }: { onFin: (destino
             )
           })}
       </Card>
+      {!repetir && (
+        <Card className="flex flex-col gap-2.5 p-3.5">
+          <span className="text-[15px] font-semibold">¿Cuánto quieres ver en la app?</span>
+          <SelectorNivel valor={nivelApp} onChange={setNivelApp} />
+          <span className="text-xs text-muted">Lo cambias cuando quieras en Perfil › Funciones.</span>
+        </Card>
+      )}
       <div className="flex-1" />
       <button onClick={() => terminar()} className="h-13 shrink-0 rounded-2xl bg-accent text-[15px] font-semibold text-accent-ink">
         Guardar y ver mi progreso

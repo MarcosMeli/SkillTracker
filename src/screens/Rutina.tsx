@@ -15,6 +15,8 @@ import HoldTimer from '../components/HoldTimer'
 import { calentamientoPara } from '../data/calentamiento'
 import { lesionesActivas, REHAB } from '../lib/lesiones'
 import { descansoInteligente, esfuerzoEstimado, ESFUERZOS, type Esfuerzo } from '../lib/descanso'
+import { nivelApp } from '../lib/modulos'
+import { TarjetaSubirNivel, useModulos } from '../components/Modulos'
 import TempoPlayer from '../components/TempoPlayer'
 import TarjetaSorpresa from '../components/Sorpresa'
 import CongelarRacha from '../components/Congelar'
@@ -33,20 +35,21 @@ import type { Skill } from '../lib/types'
 type Seg = 'hoy' | 'fuerza' | 'movilidad' | 'tendones'
 
 export default function Rutina({ nav }: { nav: Nav }) {
-  const [seg, setSeg] = useState<Seg>('hoy')
+  const on = useModulos()
+  const [segElegido, setSeg] = useState<Seg>('hoy')
+  const opciones = (
+    [
+      { id: 'hoy', label: 'Hoy' },
+      { id: 'fuerza', label: 'Fuerza' },
+      { id: 'movilidad', label: 'Movilidad' },
+      { id: 'tendones', label: 'Tendones' },
+    ] as { id: Seg; label: string }[]
+  ).filter((o) => o.id === 'hoy' || on(o.id))
+  const seg = opciones.some((o) => o.id === segElegido) ? segElegido : 'hoy'
   return (
     <Screen>
       <Header titulo="Entrenar" />
-      <Segmented
-        opciones={[
-          { id: 'hoy', label: 'Hoy' },
-          { id: 'fuerza', label: 'Fuerza' },
-          { id: 'movilidad', label: 'Movilidad' },
-          { id: 'tendones', label: 'Tendones' },
-        ]}
-        valor={seg}
-        onChange={setSeg}
-      />
+      {opciones.length > 1 && <Segmented opciones={opciones} valor={seg} onChange={setSeg} />}
       {seg === 'hoy' ? <Hoy nav={nav} /> : seg === 'fuerza' ? <Fuerza nav={nav} embebido /> : seg === 'movilidad' ? <Movilidad nav={nav} /> : <Tendones nav={nav} />}
     </Screen>
   )
@@ -68,6 +71,7 @@ interface DescansoActivo {
 }
 
 function Hoy({ nav }: { nav: Nav }) {
+  const on = useModulos()
   const estado = useEstado()
   // la rutina se fija al abrir la pantalla para que no cambie mientras registras series
   const [rutina, setRutina] = useState(rutinaConCambios)
@@ -93,6 +97,9 @@ function Hoy({ nav }: { nav: Nav }) {
   const [cal, setCal] = useState<Record<string, boolean>>(() => JSON.parse(localStorage.getItem(KEY() + ':cal') ?? '{}'))
   useEffect(() => localStorage.setItem(KEY() + ':cal', JSON.stringify(cal)), [cal])
   const calentamiento = useMemo(() => calentamientoPara(rutina.bloques.map((b) => b.skill.id)), [rutina])
+  // en el nivel Nuevo se ven los primeros y el resto se despliega, para no empezar con una lista larga
+  const [calTodo, setCalTodo] = useState(false)
+  const calVisible = nivelApp(estado) === 'nuevo' && !calTodo ? calentamiento.slice(0, 5) : calentamiento
   const calHecho = calentamiento.filter((c) => cal[c.ej.nombre]).length
   const [guiada, setGuiada] = useState<RutinaMov | null>(null)
   const enfriamiento = useMemo(() => enfriamientoPara(rutina.bloques.map((b) => b.skill)), [rutina])
@@ -133,7 +140,8 @@ function Hoy({ nav }: { nav: Nav }) {
         <Stat valor={semanas} label={semanas === 1 ? 'semana activa' : 'semanas activas'} />
         <Stat valor={`${seriesHechas}/${totalSeries}`} label="series hoy" />
       </div>
-      <CongelarRacha />
+      {(on('congelar') || estado.congelados?.some((c) => !c.cancelada && c.hasta >= diaDe(new Date()))) && <CongelarRacha />}
+      <TarjetaSubirNivel />
 
       {rutina.lesion && (
         <div className="flex flex-col gap-1.5 rounded-2xl border border-red-400/40 bg-red-500/10 px-3.5 py-3">
@@ -162,7 +170,7 @@ function Hoy({ nav }: { nav: Nav }) {
         </div>
       )}
 
-      {!rutina.deload && sugerencia && (
+      {on('notas') && !rutina.deload && sugerencia && (
         <div className="flex flex-col gap-2 rounded-2xl bg-goal px-3.5 py-3">
           <span className="text-xs font-semibold text-accent-soft">¿SEMANA DE DESCARGA? · {sugerencia.motivo.toUpperCase()}</span>
           <span className="text-[13px] text-fg">{sugerencia.detalle} Durante 7 días la rutina baja a la mitad de series y ~70% de la meta.</span>
@@ -183,7 +191,7 @@ function Hoy({ nav }: { nav: Nav }) {
         </div>
       )}
 
-      {tocaTest && (
+      {on('test') && tocaTest && (
         <div className="flex items-center gap-3 rounded-2xl bg-goal px-3.5 py-3">
           <div className="flex flex-1 flex-col gap-0.5">
             <span className="text-xs font-semibold text-accent-soft">TEST DE NIVEL</span>
@@ -197,20 +205,22 @@ function Hoy({ nav }: { nav: Nav }) {
         </div>
       )}
 
-      <AvisoBalance estado={estado} onAbrir={nav.abrirSkill} />
-      <TarjetaSorpresa estado={estado} onRegistrar={nav.registrar} />
-      <TarjetaOxido estado={estado} onRegistrar={nav.registrar} />
-      <TarjetaGtg estado={estado} onAbrir={nav.abrirSkill} />
-      <TarjetaFlows estado={estado} />
-      <TarjetaIntervalos estado={estado} />
-      <TarjetaMovilidadDiaria estado={estado} onEmpezar={setGuiada} />
+      {on('balance') && <AvisoBalance estado={estado} onAbrir={nav.abrirSkill} />}
+      {on('sorpresa') && <TarjetaSorpresa estado={estado} onRegistrar={nav.registrar} />}
+      {on('oxido') && <TarjetaOxido estado={estado} onRegistrar={nav.registrar} />}
+      {on('gtg') && <TarjetaGtg estado={estado} onAbrir={nav.abrirSkill} />}
+      {on('flows') && <TarjetaFlows estado={estado} />}
+      {on('intervalos') && <TarjetaIntervalos estado={estado} />}
+      {on('movilidad') && <TarjetaMovilidadDiaria estado={estado} onEmpezar={setGuiada} />}
 
+      {on('calentamiento') && (
+        <>
       <SectionTitle derecha={<span className="text-sm text-muted">{calHecho}/{calentamiento.length}</span>}>Calentamiento y movilidad</SectionTitle>
       <Card className="flex flex-col">
-        {calentamiento.map(({ ej }, i) => {
+        {calVisible.map(({ ej }, i) => {
           const ok = !!cal[ej.nombre]
           return (
-            <div key={ej.nombre} className={`flex items-center gap-3 py-1.5 pr-3 pl-1.5 ${i < calentamiento.length - 1 ? 'border-b border-card-2' : ''}`}>
+            <div key={ej.nombre} className={`flex items-center gap-3 py-1.5 pr-3 pl-1.5 ${i < calVisible.length - 1 ? 'border-b border-card-2' : ''}`}>
               <button
                 onClick={() => setCal({ ...cal, [ej.nombre]: !ok })}
                 aria-pressed={ok}
@@ -229,15 +239,22 @@ function Hoy({ nav }: { nav: Nav }) {
             </div>
           )
         })}
+        {calVisible.length < calentamiento.length && (
+          <button onClick={() => setCalTodo(true)} className="h-11 border-t border-card-2 text-[13px] text-accent">
+            Ver los {calentamiento.length}
+          </button>
+        )}
       </Card>
+        </>
+      )}
 
       <SectionTitle>Rutina de hoy</SectionTitle>
       <p className="-mt-2 m-0 text-[13px] text-muted">Generada a partir de tus objetivos. Toca "Serie hecha" al terminar cada serie y arranca un descanso según el esfuerzo.</p>
       {rutina.bloques.map((b) => (
-        <BloqueCard key={`${b.skill.id}:${b.nivel}:${b.meta}`} b={b} hechas={hechas[b.skill.id] ?? 0} onSerie={(v) => serieHecha(b, v)} onAbrir={() => nav.abrirSkill(b.skill.id)} onHold={(camara) => setHold({ ...b, camara })} onTempo={(valor) => setTempo({ ...b, valor })} onCambiar={b.original || alternativas(estado, b.skill, rutina.bloques.map((x) => x.skill.id)).length ? () => cambiar(b) : undefined} />
+        <BloqueCard key={`${b.skill.id}:${b.nivel}:${b.meta}`} b={b} hechas={hechas[b.skill.id] ?? 0} onSerie={(v) => serieHecha(b, v)} onAbrir={() => nav.abrirSkill(b.skill.id)} onHold={(camara) => setHold({ ...b, camara })} onTempo={(valor) => setTempo({ ...b, valor })} onCambiar={!on('cambiar') ? undefined : b.original || alternativas(estado, b.skill, rutina.bloques.map((x) => x.skill.id)).length ? () => cambiar(b) : undefined} />
       ))}
 
-      {rutina.fuerza.length > 0 && (
+      {on('fuerza') && rutina.fuerza.length > 0 && (
         <>
           <SectionTitle>Fuerza complementaria</SectionTitle>
           <Card className="flex flex-col p-3.5 text-sm">
@@ -251,7 +268,7 @@ function Hoy({ nav }: { nav: Nav }) {
         </>
       )}
 
-      {enfriamiento.pasos.length > 0 && (
+      {on('calentamiento') && enfriamiento.pasos.length > 0 && (
         <>
           <SectionTitle derecha={<span className="text-sm text-muted">~{Math.round(enfriamiento.pasos.reduce((a, x) => a + x.seg * (x.lados ? 2 : 1), 0) / 60)} min</span>}>Enfriamiento</SectionTitle>
           <Card className="flex flex-col gap-2 p-3.5">
@@ -273,18 +290,20 @@ function Hoy({ nav }: { nav: Nav }) {
         </>
       )}
 
+      {on('notas') && (
       <button onClick={() => setNota(true)} className="h-12 rounded-2xl bg-card-2 text-[15px] font-semibold">
         {estado.notas?.[diaDe(new Date())] ? 'Editar notas de la sesión' : hoyEntrenado ? 'Terminar sesión y anotar sensaciones' : 'Anotar sensaciones'}
       </button>
+      )}
       <div className="-mt-1 flex justify-center gap-4">
-        <button onClick={() => setTest(true)} className="h-11 text-sm text-accent">
+        {on('test') && <button onClick={() => setTest(true)} className="h-11 text-sm text-accent">
           Hacer un test de nivel
-        </button>
-        <button onClick={() => nav.comparar()} className="h-11 text-sm text-accent">
+        </button>}
+        {on('camara') && <button onClick={() => nav.comparar()} className="h-11 text-sm text-accent">
           Comparar técnica en vídeo
-        </button>
+        </button>}
       </div>
-      {!rutina.deload && !sugerencia && (
+      {on('notas') && !rutina.deload && !sugerencia && (
         <button onClick={empezarDeload} className="-mt-3 h-9 text-xs text-muted">
           Empezar una semana de descarga
         </button>
@@ -363,6 +382,7 @@ function Stat({ valor, label }: { valor: number | string; label: string }) {
 function BloqueCard({ b, hechas, onSerie, onAbrir, onHold, onTempo, onCambiar }: { b: Bloque; hechas: number; onSerie: (v: number) => void; onAbrir: () => void; onHold: (camara?: boolean) => void; onTempo: (reps: number) => void; onCambiar?: () => void }) {
   const [valor, setValor] = useState(b.meta)
   const completo = hechas >= b.series
+  const on = useModulos()
   const paso = b.metrica === 'segundos' ? 5 : 1
   return (
     <Card className={`flex flex-col gap-3 p-3.5 ${completo ? 'opacity-70' : ''}`}>
@@ -403,7 +423,7 @@ function BloqueCard({ b, hechas, onSerie, onAbrir, onHold, onTempo, onCambiar }:
       </div>
       {!completo ? (
         <div className="flex gap-2">
-          {b.metrica === 'reps' && (
+          {on('tempo') && b.metrica === 'reps' && (
             <button onClick={() => onTempo(valor)} className="h-11 flex-1 rounded-xl bg-card-2 text-sm font-semibold">
               Tempo
             </button>
@@ -413,7 +433,7 @@ function BloqueCard({ b, hechas, onSerie, onAbrir, onHold, onTempo, onCambiar }:
               Manos libres
             </button>
           )}
-          {b.metrica === 'segundos' && soportaPose(b.skill.id) && (
+          {on('camara') && b.metrica === 'segundos' && soportaPose(b.skill.id) && (
             <button onClick={() => onHold(true)} className="h-11 flex-1 rounded-xl bg-card-2 text-sm font-semibold">
               Cámara
             </button>

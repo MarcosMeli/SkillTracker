@@ -202,3 +202,31 @@ test('datos: todas las skills tienen errores comunes y los ids existen', () => {
   for (const s of [...catalogo.skills, ...movilidad]) assert.ok(ERRORES[s.id]?.length >= 2, s.id)
   for (const k of [...Object.keys(ERRORES), ...Object.keys(AGARRE_SKILL)]) assert.ok(getSkill(k), k)
 })
+
+const { MODULOS, moduloActivo, nivelSugerido } = await import('../src/lib/modulos.ts')
+const encendidos = (e: Estado) => MODULOS.filter((m) => moduloActivo(e, m.id)).map((m) => m.id)
+
+test('módulos: cada nivel suma sobre el anterior y se puede personalizar', () => {
+  const con = (nivel: 'nuevo' | 'regular' | 'avanzado', cambios?: Record<string, boolean>) => encendidos(estado([], { modulos: { nivel, cambios, fecha: hace(0) } }))
+  const [n, r, a] = [con('nuevo'), con('regular'), con('avanzado')]
+  assert.ok(n.length < r.length && r.length < a.length)
+  assert.ok(n.every((x) => r.includes(x)))
+  assert.equal(a.length, MODULOS.length)
+  assert.equal(encendidos(estado([])).length, MODULOS.length, 'quien ya usaba la app no pierde nada')
+  assert.ok(con('nuevo', { camara: true }).includes('camara'))
+  assert.ok(!con('avanzado', { flows: false }).includes('flows'))
+  const e = estado([], { modulos: { nivel: 'nuevo', fecha: hace(0) } })
+  assert.equal(nivelSugerido(e, 3), null)
+  assert.equal(nivelSugerido(e, 8), 'regular')
+  assert.equal(nivelSugerido({ ...e, modulos: { ...e.modulos!, descartado: 'regular' } }, 9), null)
+})
+
+test('módulos: estrenar otro dispositivo no pisa lo que ya veías', () => {
+  const nuevo = estado([], { modulos: { nivel: 'nuevo', auto: true, fecha: hace(0) } })
+  const viejo = estado([reg('flexiones', 0, 10, 5)])
+  assert.equal(fusionar(nuevo, viejo).estado.modulos, undefined)
+  assert.equal(fusionar(viejo, nuevo).estado.modulos, undefined)
+  assert.equal(fusionar(nuevo, { ...viejo, modulos: { nivel: 'regular', fecha: hace(5) } }).estado.modulos!.nivel, 'regular')
+  assert.equal(fusionar(nuevo, estado([])).estado.modulos!.nivel, 'nuevo')
+  assert.equal(fusionar({ ...viejo, modulos: { nivel: 'avanzado', fecha: hace(0) } }, { ...viejo, modulos: { nivel: 'regular', fecha: hace(5) } }).estado.modulos!.nivel, 'avanzado')
+})

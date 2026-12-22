@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { IconFuerza, IconMas, IconPerfil, IconProgreso, IconSkills } from './components/Icons'
 import Progreso from './screens/Progreso'
 import Skills from './screens/Skills'
@@ -16,6 +16,7 @@ import { aplicarEstilo, metricaNivel, getSkill } from './lib/catalogo'
 import Perfil from './screens/Perfil'
 import Amigos from './screens/Amigos'
 import VideoComparar from './components/VideoComparar'
+import { useModulos } from './components/Modulos'
 import { useTema } from './lib/tema'
 
 export type Tab = 'progreso' | 'skills' | 'rutina' | 'perfil'
@@ -66,7 +67,9 @@ export default function App() {
   const estado = useEstado()
   // nombres estilo calistenia o CrossFit: se aplica antes de pintar las pantallas
   aplicarEstilo(estado.estilo)
-  useAvisosGtg(estado)
+  const on = useModulos()
+  const conGtg = on('gtg')
+  useAvisosGtg(useMemo(() => (conGtg ? estado : { ...estado, gtg: undefined }), [estado, conGtg]))
   // 'auto': primera vez en el dispositivo; 'manual': repetir el test desde Perfil
   const [onboarding, setOnboarding] = useState<'auto' | 'manual' | null>(() => (necesitaOnboarding(getEstado()) ? 'auto' : null))
   useTema()

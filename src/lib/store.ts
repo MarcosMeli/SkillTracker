@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { catalogo, getSkill, progresionesOriginales } from './catalogo'
-import type { Congelacion, ConfigGtg, Cuerpo, Deload, Estado, Flow, Lesion, ModoIntervalo, NotaSesion, Recordatorio, Registro } from './types'
+import type { Congelacion, ConfigGtg, ConfigModulos, Cuerpo, Deload, Estado, Flow, Lesion, ModoIntervalo, NotaSesion, Recordatorio, Registro } from './types'
 
 const KEY = 'skilltracker:v1'
 const listeners = new Set<() => void>()
@@ -53,6 +53,8 @@ export interface ResultadoTest {
   composicion?: Cuerpo['composicion']
   /** skillId -> nivel dominado y mejor marca en ese nivel (0 = sin dato) */
   marcas: Record<string, { nivel: number; valor: number }>
+  /** nivel de la app elegido (solo la primera vez) */
+  nivelApp?: ConfigModulos['nivel']
 }
 
 /** Guarda el test inicial: desbloquea las progresiones que ya dominas y registra tus marcas como test. */
@@ -73,6 +75,7 @@ export function completarOnboarding(t: ResultadoTest) {
     historial: [...historial, ...base.historial],
     pesos: t.kg ? [...(base.pesos ?? []), { fecha, kg: t.kg }] : base.pesos,
     cuerpo,
+    modulos: t.nivelApp ? { nivel: t.nivelApp, fecha } : base.modulos,
     onboarding: fecha,
     actualizado: fecha,
   })
@@ -81,7 +84,7 @@ export function completarOnboarding(t: ResultadoTest) {
 /** Marca el test inicial como saltado (empiezas con todo bloqueado). */
 export function saltarOnboarding() {
   const fecha = ahora()
-  setEstado({ ...estado, onboarding: fecha, actualizado: fecha })
+  setEstado({ ...estado, modulos: estado.modulos ?? { nivel: 'nuevo', auto: true, fecha }, onboarding: fecha, actualizado: fecha })
 }
 
 function cargar(): Estado {
@@ -302,6 +305,11 @@ export function congelarRacha(c: Pick<Congelacion, 'desde' | 'hasta' | 'motivo'>
 export function cancelarCongelacion(id: string) {
   const fecha = ahora()
   setEstado({ ...estado, congelados: (estado.congelados ?? []).map((c) => (c.id === id ? { ...c, cancelada: true, fecha } : c)), actualizado: fecha })
+}
+
+export function guardarModulos(m: Omit<ConfigModulos, 'fecha' | 'auto'>) {
+  const fecha = ahora()
+  setEstado({ ...estado, modulos: { ...m, fecha }, actualizado: fecha })
 }
 
 /** Reemplaza el estado por el de una copia de seguridad. */

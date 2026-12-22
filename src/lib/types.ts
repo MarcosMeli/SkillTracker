@@ -187,8 +187,24 @@ export interface Estado {
   tendonesLog?: Record<string, { ids: string[]; fecha: string }>
   flows?: Flow[]
   congelados?: Congelacion[]
+  /** qué funciones se ven (ver lib/modulos.ts); sin campo = todas */
+  modulos?: ConfigModulos
   /** fecha en que se hizo (o se saltó) el test inicial */
   onboarding?: string
+}
+
+export type NivelApp = 'nuevo' | 'regular' | 'avanzado'
+
+export interface ConfigModulos {
+  nivel: NivelApp
+  /** módulos encendidos o apagados aparte de lo que trae el nivel */
+  cambios?: Record<string, boolean>
+  /** nivel que se propuso y se descartó */
+  descartado?: NivelApp
+  /** true si lo puso la app al empezar, sin que nadie lo eligiera */
+  auto?: boolean
+  /** última edición, para fusionar */
+  fecha: string
 }
 
 export interface ConfigGtg {

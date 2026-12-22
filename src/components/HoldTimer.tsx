@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useModulos } from './Modulos'
 import { IconX } from './Icons'
 import { getSkill } from '../lib/catalogo'
 import { guiaDe } from '../data/guias'
@@ -19,6 +20,7 @@ export default function HoldTimer({ skillId, nivel, onClose, inicialCamara = fal
   const [fase, setFase] = useState<Fase>('listo')
   const [cuenta, setCuenta] = useState(3)
   const [seg, setSeg] = useState(0)
+  const on = useModulos()
   const [camara, setCamara] = useState(() => inicialCamara && soportaPose(skillId))
   const [camEstado, setCamEstado] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -222,7 +224,7 @@ export default function HoldTimer({ skillId, nivel, onClose, inicialCamara = fal
                 Empezar (cuenta atrás 3 s)
               </button>
             )}
-            {puedeCamara && (
+            {puedeCamara && (camara || on('camara')) && (
               <button onClick={() => setCamara((c) => !c)} className="h-12 rounded-2xl bg-card-2 text-sm font-semibold">
                 {camara ? 'Usar sin cámara' : 'Usar cámara (detecta la postura)'}
               </button>

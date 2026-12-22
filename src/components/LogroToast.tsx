@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Badge from './Badge'
 import { getLogro, logrosConseguidos } from '../lib/logros'
+import { moduloActivo } from '../lib/modulos'
 import { guardarLogros, useEstado } from '../lib/store'
 
 /** Detecta logros nuevos, los guarda con fecha y muestra un aviso dorado. */
@@ -16,7 +17,7 @@ export default function LogroToast({ onAbrirSkill }: { onAbrirSkill?: (id: strin
     const fecha = new Date().toISOString()
     guardarLogros(Object.fromEntries(nuevos.map((id) => [id, fecha])))
     // la primera vez se registran en silencio los que ya tenías
-    if (ya) setCola((c) => [...c, ...nuevos])
+    if (ya && moduloActivo(estado, 'logros')) setCola((c) => [...c, ...nuevos])
   }, [estado])
 
   useEffect(() => {
