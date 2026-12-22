@@ -390,7 +390,7 @@ function Descanso({ fin, total, onFin, onMas }: { fin: number; total: number; on
   const mm = Math.floor(restante / 60)
   const ss = String(restante % 60).padStart(2, '0')
   return (
-    <div className="anim-sheet fixed inset-x-0 bottom-[84px] z-40 mx-auto w-[calc(100%-24px)] max-w-[496px] overflow-hidden rounded-2xl bg-card-2 shadow-2xl" role="timer" aria-live="polite">
+    <div className="anim-sheet fixed inset-x-0 bottom-[84px] z-40 mx-auto lg:bottom-6 lg:left-[232px] w-[calc(100%-24px)] max-w-[496px] overflow-hidden rounded-2xl bg-card-2 shadow-2xl" role="timer" aria-live="polite">
       <div className="h-1 bg-track">
         <div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${pct}%` }} />
       </div>
