@@ -16,6 +16,9 @@ import { calentamientoPara } from '../data/calentamiento'
 import { lesionesActivas, REHAB } from '../lib/lesiones'
 import Tendones from './Tendones'
 import { TarjetaGtg } from '../components/Gtg'
+import { TarjetaFlows } from '../components/Flows'
+import { TarjetaIntervalos } from '../components/Intervalos'
+import TarjetaOxido from '../components/TarjetaOxido'
 import Movilidad, { TarjetaMovilidadDiaria } from './Movilidad'
 import RutinaGuiada from '../components/RutinaGuiada'
 import { COMO_EJ, ENFRIAMIENTO, type PasoRutina, type RutinaMov } from '../data/movilidad'
@@ -163,7 +166,10 @@ function Hoy({ nav }: { nav: Nav }) {
         </div>
       )}
 
+      <TarjetaOxido estado={estado} onRegistrar={nav.registrar} />
       <TarjetaGtg estado={estado} onAbrir={nav.abrirSkill} />
+      <TarjetaFlows estado={estado} />
+      <TarjetaIntervalos estado={estado} />
       <TarjetaMovilidadDiaria estado={estado} onEmpezar={setGuiada} />
 
       <SectionTitle derecha={<span className="text-sm text-muted">{calHecho}/{calentamiento.length}</span>}>Calentamiento y movilidad</SectionTitle>

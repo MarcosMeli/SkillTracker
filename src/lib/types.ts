@@ -42,6 +42,32 @@ export interface Registro {
   lastre?: number
   /** serie suelta del modo greasing the groove */
   gtg?: true
+  /** nota de calidad del hold (0-100) medida con la cámara */
+  calidad?: number
+  /** modo de intervalos con el que se hizo */
+  modo?: ModoIntervalo
+  /** total de reps (o segundos) de toda la sesión de intervalos */
+  total?: number
+}
+
+export type ModoIntervalo = 'emom' | 'amrap' | 'tabata' | 'escalera'
+
+export interface PasoFlow {
+  skillId: string
+  nivel: number
+  /** segundos (holds) o repeticiones */
+  valor: number
+  /** descanso tras el paso, en segundos */
+  descanso: number
+}
+
+/** Encadenado de skills que la app va cantando por voz. */
+export interface Flow {
+  id: string
+  nombre: string
+  pasos: PasoFlow[]
+  /** última edición, para fusionar */
+  fecha: string
 }
 
 export interface Peso {
@@ -142,6 +168,7 @@ export interface Estado {
   tendones?: Record<string, { nivel: number; fecha: string }>
   /** sesiones de tendones por día: ids de tendón trabajados */
   tendonesLog?: Record<string, { ids: string[]; fecha: string }>
+  flows?: Flow[]
   /** fecha en que se hizo (o se saltó) el test inicial */
   onboarding?: string
 }

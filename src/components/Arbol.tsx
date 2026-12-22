@@ -1,6 +1,7 @@
 import type { Nav } from '../App'
 import { getSkill } from '../lib/catalogo'
 import { listoParaAvanzar } from '../lib/progreso'
+import { DIAS_OXIDO, oxidoDe } from '../lib/oxido'
 import { RAMAS, REQUISITOS } from '../lib/requisitos'
 import type { Estado } from '../lib/types'
 
@@ -21,14 +22,22 @@ export default function Arbol({ estado, nav }: { estado: Estado; nav: Nav }) {
               const reqs = REQUISITOS[id] ?? []
               const abierta = reqs.every((r) => cumple(r.skillId, r.nivel))
               const listo = listoParaAvanzar(s, estado)
+              const ox = oxidoDe(estado, id)
+              const oxidada = !!ox && ox.estado !== 'fresca'
               return (
-                <button key={id} onClick={() => nav.abrirSkill(id)} className="relative flex flex-col gap-2 rounded-2xl bg-card p-3 text-left">
+                <button
+                  key={id}
+                  onClick={() => nav.abrirSkill(id)}
+                  className={`relative flex flex-col gap-2 rounded-2xl bg-card p-3 text-left ${oxidada ? 'ring-1 ring-amber-700/60' : ''} ${ox?.brilla ? 'shadow-[0_0_18px_rgba(255,138,51,0.45)] ring-1 ring-accent' : ''}`}
+                >
                   <span
-                    className={`absolute top-5 -left-[13px] h-3 w-3 rounded-full border-2 border-bg ${nivel >= s.progresiones.length - 1 ? 'bg-accent' : nivel >= 0 ? 'bg-accent-soft' : abierta ? 'bg-muted' : 'bg-card-2'}`}
+                    className={`absolute top-5 -left-[13px] h-3 w-3 rounded-full border-2 border-bg ${oxidada ? 'bg-amber-700' : nivel >= s.progresiones.length - 1 ? 'bg-accent' : nivel >= 0 ? 'bg-accent-soft' : abierta ? 'bg-muted' : 'bg-card-2'}`}
                     aria-hidden="true"
                   />
                   <div className="flex items-center gap-2">
                     <span className={`flex-1 text-sm font-semibold ${abierta || nivel >= 0 ? '' : 'text-muted'}`}>{s.nombre}</span>
+                    {oxidada && <span className="rounded-full bg-amber-900/50 px-2 py-0.5 text-[10px] font-bold text-amber-300">OXIDADA · {ox!.dias} d</span>}
+                    {ox?.brilla && <span className="rounded-full bg-accent/20 px-2 py-0.5 text-[10px] font-bold text-accent-soft">✦ DE VUELTA</span>}
                     {listo && <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-accent-ink">SUBE</span>}
                     {!abierta && nivel < 0 && <span className="text-[11px] text-muted">Bloqueada</span>}
                   </div>
@@ -67,7 +76,7 @@ export default function Arbol({ estado, nav }: { estado: Estado; nav: Nav }) {
           </div>
         </div>
       ))}
-      <p className="m-0 px-1 text-xs text-muted">Las etiquetas indican qué conviene tener antes de empezar cada skill.</p>
+      <p className="m-0 px-1 text-xs text-muted">Las etiquetas indican qué conviene tener antes de empezar cada skill. Una skill sin practicar durante {DIAS_OXIDO} días se oxida; con una serie vuelve a brillar.</p>
     </div>
   )
 }

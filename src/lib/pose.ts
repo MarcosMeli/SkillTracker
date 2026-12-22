@@ -44,19 +44,19 @@ export interface Punto {
 }
 
 /** Ángulo ABC en grados. */
-function angulo(a: Punto, b: Punto, c: Punto) {
+export function angulo(a: Punto, b: Punto, c: Punto) {
   const v1 = [a.x - b.x, a.y - b.y]
   const v2 = [c.x - b.x, c.y - b.y]
   const cos = (v1[0] * v2[0] + v1[1] * v2[1]) / (Math.hypot(...v1) * Math.hypot(...v2) || 1)
   return (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI
 }
 /** Inclinación del segmento AB respecto a la horizontal (0 = horizontal, 90 = vertical). */
-function inclinacion(a: Punto, b: Punto) {
+export function inclinacion(a: Punto, b: Punto) {
   return (Math.atan2(Math.abs(b.y - a.y), Math.abs(b.x - a.x)) * 180) / Math.PI
 }
 
 /** Elige el lado (izq./dcha.) más visible: la cámara suele estar de perfil. */
-function lado(lm: Punto[]) {
+export function lado(lm: Punto[]) {
   const vis = (i: number) => lm[i]?.visibility ?? 0
   const izq = vis(11) + vis(23) + vis(25) + vis(27)
   const der = vis(12) + vis(24) + vis(26) + vis(28)

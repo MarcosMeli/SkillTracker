@@ -15,6 +15,9 @@ import { soportaReps } from '../lib/reps'
 import { REQUISITOS_MOVILIDAD } from '../data/movilidad'
 import { cargaNivel, type Carga } from '../lib/carga'
 import { pesoActual } from '../lib/store'
+import QueFalta from '../components/QueFalta'
+import { etiquetaCalidad } from '../lib/calidad'
+import { etiquetaModo } from '../lib/intervalos'
 import { adaptacion, NOMBRE_ZONA } from '../lib/lesiones'
 
 export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav; onBack: () => void }) {
@@ -307,6 +310,8 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
         </span>
       </Card>
 
+      {!completa && <QueFalta estado={estado} skillId={s.id} nav={nav} />}
+
       {s.fuerza.length > 0 && <SectionTitle>Fuerza para llegar</SectionTitle>}
       {s.fuerza.length > 0 && <Card className="flex flex-col">
         {s.fuerza.map((f, i) => (
@@ -331,7 +336,11 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
               <div key={r.id} className={`flex items-center gap-3 px-3.5 py-2.5 ${i < registros.length - 1 ? 'border-b border-card-2' : ''}`}>
                 <span className="flex flex-1 flex-col">
                   <span className="text-sm">{s.progresiones[r.nivel]}</span>
-                  <span className="text-xs text-muted">{fechaCorta(r.fecha)}</span>
+                  <span className="text-xs text-muted">
+                    {fechaCorta(r.fecha)}
+                    {r.modo && ` · ${etiquetaModo(r.modo)}${r.total ? `, ${r.total} en total` : ''}`}
+                    {r.calidad !== undefined && ` · calidad ${r.calidad} (${etiquetaCalidad(r.calidad).toLowerCase()})`}
+                  </span>
                 </span>
                 <span className="text-sm font-semibold">
                   {r.valor} {u(r.nivel, r.valor)}
