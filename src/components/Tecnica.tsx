@@ -32,7 +32,7 @@ export function AgarreSkill({ skillId }: { skillId: string }) {
   return (
     <>
       <SectionTitle>Agarre</SectionTitle>
-      <button onClick={() => setAbierta(true)} className="flex items-center gap-3 rounded-2xl bg-card px-3.5 py-3 text-left">
+      <button onClick={() => setAbierta(true)} className="flex w-full items-center gap-3 rounded-2xl bg-card px-3.5 py-3 text-left">
         <span className="flex flex-1 flex-col gap-0.5">
           <span className="text-sm font-semibold">{a.agarres.map((g) => getAgarre(g).nombre).join(' o ')}</span>
           <span className="text-[13px] text-muted">{a.nota}</span>
@@ -49,7 +49,7 @@ export function BotonGuiaAgarres() {
   const [abierta, setAbierta] = useState(false)
   return (
     <>
-      <button onClick={() => setAbierta(true)} className="flex items-center gap-3 rounded-2xl bg-card px-3.5 py-3 text-left">
+      <button onClick={() => setAbierta(true)} className="flex w-full items-center gap-3 rounded-2xl bg-card px-3.5 py-3 text-left">
         <span className="flex flex-1 flex-col">
           <span className="text-[15px] font-medium">Guía de agarres</span>
           <span className="text-xs text-muted">Prono, supino, neutro y falso: cuándo usar cada uno</span>

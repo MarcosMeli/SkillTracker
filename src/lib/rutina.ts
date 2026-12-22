@@ -149,9 +149,16 @@ export function aplicarCambios(e: Estado, r: Rutina, cambios: Record<string, str
   for (const [de, a] of Object.entries(cambios)) {
     const viejo = bloques.find((b) => b.skill.id === de)
     const s = catalogo.skills.find((x) => x.id === a)
-    if (!viejo || !s || bloques.some((b) => b.skill.id === a) || nivelSeguro(e, a, 0) === null) continue
-    const nuevo = { ...crearBloque(e, s, `En vez de ${viejo.skill.nombre}`, r.deload), original: de }
-    bloques = bloques.map((b) => (b === viejo ? nuevo : b))
+    const base = catalogo.skills.find((x) => x.id === de)
+    if (!base || !s || nivelSeguro(e, a, 0) === null) continue
+    // el elegido ya entró por su cuenta: solo se quita el que cambiaste
+    if (bloques.some((b) => b.skill.id === a)) {
+      bloques = bloques.filter((b) => b !== viejo)
+      continue
+    }
+    const nuevo = { ...crearBloque(e, s, `En vez de ${base.nombre}`, r.deload), original: de }
+    // al registrar series la rutina se recalcula y el original puede haber salido: el elegido se queda igual
+    bloques = viejo ? bloques.map((b) => (b === viejo ? nuevo : b)) : [nuevo, ...bloques]
   }
   return bloques === r.bloques ? r : { ...r, bloques, fuerza: fuerzaDe(bloques, r.deload) }
 }

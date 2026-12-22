@@ -38,7 +38,7 @@ export function TarjetaBalance({ estado, onAbrir }: { estado: Estado; onAbrir: (
             <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-track">
               <div className={`h-full rounded-full ${flojo ? 'bg-red-400' : 'bg-accent'}`} style={{ width: `${(100 * b.series[p.id]) / max}%` }} />
             </div>
-            <span className="w-[86px] text-right text-muted tabular-nums">
+            <span className="shrink-0 basis-[104px] text-right whitespace-nowrap text-muted tabular-nums">
               <b className="text-fg">{b.series[p.id]}</b> {b.series[p.id] === 1 ? 'serie' : 'series'} · {b.pct[p.id]}%
             </span>
           </div>

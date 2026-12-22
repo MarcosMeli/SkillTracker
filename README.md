@@ -48,9 +48,20 @@ PWA para trackear las skills de calistenia que vas desbloqueando, sus progresion
 - **Intervalos EMOM, AMRAP, Tabata y escalera**: temporizador con voz; al acabar registra la mejor serie y el total de la sesión.
 - **Mantenimiento de skills**: una skill sin practicar 14 días se oxida en el árbol (35 días, muy oxidada) y vuelve a brillar con una serie.
 - **Tendones** (Entrenar › Tendones): muñecas, codos, dedos, manguito rotador, rodilla y Aquiles, cada uno con 4-5 ejercicios de isométrico a excéntrico y carga lenta, ordenados según las skills que entrenas. Marcas el día y te propone subir tras 4 sesiones sin molestias.
+- **Bandas elásticas**: al registrar eliges la banda (fina a muy fuerte) y en la skill ves cómo baja la asistencia hasta hacerlo sin banda, con aviso de cuándo pasar a una más ligera.
+- **Tempo y pausas**: series 3-1-3 (bajada, pausa, subida y, si quieres, pausa arriba) con un pitido distinto por fase.
+- **Descanso inteligente**: el descanso se ajusta según las reps que hiciste frente a la meta; lo corriges con Fácil / Bien / Duro / Al límite.
+- **Cambiar ejercicio**: un toque en la rutina y sale otro que trabaja los mismos músculos principales; respeta requisitos y lesiones.
+- **Errores comunes y agarres**: en cada skill, los fallos típicos con su corrección y el agarre recomendado, con guía de prono, supino, neutro y falso.
+- **Velocidad por rep**: el contador con cámara mide cuánto tarda cada rep y marca en cuál empieza la fatiga (20 % más lenta que las primeras).
+- **Tiempo** (Progreso): fecha de cada progresión desbloqueada y un slider que muestra cómo se fue pintando el cuerpo.
+- **Balance empuje / tirón / piernas**: reparto de series de los últimos 14 días; avisa si uno baja del 18 %.
+- **Skill sorpresa**: un reto al azar de tu nivel cada día.
+- **Rangos**: de Novato a Leyenda con XP calculada a partir de tus registros (no ocupa espacio extra).
+- **Congelar la racha**: por viaje o enfermedad; esos días no la rompen ni suman.
 - **Nombres calistenia o CrossFit** (Perfil): flexiones, dominadas, fondos… o push-ups, pull-ups, dips.
 - **Prueba de notificaciones** (temporal, en Perfil): pide permiso si hace falta y manda una notificación local al minuto.
-- **Perfil**: sincronización opcional con Supabase (enlace mágico por email), exportar/importar JSON, volver al perfil inicial.
+- **Perfil**: sincronización opcional con Supabase (enlace mágico por email), copia de seguridad en un archivo (al importar puedes juntarla con tus datos o reemplazarlos), volver al perfil inicial.
 
 Funciona offline (service worker) y se puede instalar en la pantalla de inicio.
 

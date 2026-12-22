@@ -129,6 +129,9 @@ test('reemplazar: la alternativa trabaja lo mismo, no repite y el ciclo vuelve a
     assert.equal(actual.skill.id, b.skill.id)
   }
   assert.ok(probado > 0)
+  const fuera = catalogo.skills.find((s) => !r.bloques.some((b) => b.skill.id === s.id))!
+  const otra = catalogo.skills.find((s) => s.id !== fuera.id && !r.bloques.some((b) => b.skill.id === s.id))!
+  assert.equal(aplicarCambios(e, r, { [fuera.id]: otra.id }).bloques[0].skill.id, otra.id, 'el elegido sigue aunque el original salga de la rutina')
 })
 
 test('línea de tiempo y cuerpo en el tiempo', () => {

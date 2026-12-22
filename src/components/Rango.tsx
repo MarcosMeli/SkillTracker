@@ -14,7 +14,7 @@ export default function TarjetaRango({ estado }: { estado: Estado }) {
   const n = (x: number) => x.toLocaleString('es')
   return (
     <>
-      <button onClick={() => setAbierto(true)} className="flex flex-col gap-2 rounded-2xl bg-card px-3.5 py-3 text-left">
+      <button onClick={() => setAbierto(true)} className="flex w-full flex-col gap-2 rounded-2xl bg-card px-3.5 py-3 text-left">
         <span className="flex w-full items-center gap-2">
           <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-[13px] font-bold text-accent-ink">{r.indice + 1}</span>
           <span className="flex-1 text-[15px] font-semibold">{r.nombre}</span>

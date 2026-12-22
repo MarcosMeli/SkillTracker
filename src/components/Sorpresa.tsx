@@ -35,7 +35,7 @@ export default function TarjetaSorpresa({ estado, onRegistrar }: { estado: Estad
   if (!g || !skill) {
     if (!hayRetos) return null
     return (
-      <button onClick={sacar} className="flex flex-col gap-0.5 rounded-2xl bg-card px-3.5 py-3 text-left">
+      <button onClick={sacar} className="flex w-full flex-col gap-0.5 rounded-2xl bg-card px-3.5 py-3 text-left">
         <span className="text-xs font-semibold text-accent-soft">SKILL SORPRESA</span>
         <span className="text-sm">Un reto al azar de tu nivel para hoy.</span>
         <span className="text-xs text-accent">Destapar</span>
