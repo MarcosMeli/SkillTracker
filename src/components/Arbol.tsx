@@ -9,7 +9,7 @@ import type { Estado } from '../lib/types'
 export default function Arbol({ estado, nav }: { estado: Estado; nav: Nav }) {
   const cumple = (skillId: string, nivel: number) => (estado.marcas[skillId]?.nivel ?? -1) >= nivel
   return (
-    <div className="flex flex-col gap-5">
+    <div className="screen-span flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 min-[100rem]:grid-cols-4">
       {RAMAS.map((rama) => (
         <div key={rama.nombre} className="flex flex-col gap-2">
           <span className="px-1 text-xs font-semibold tracking-wide text-muted uppercase">{rama.nombre}</span>

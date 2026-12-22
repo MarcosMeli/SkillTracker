@@ -33,7 +33,7 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 
 export function SectionTitle({ children, derecha }: { children: ReactNode; derecha?: ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between">
+    <div className="screen-titulo flex items-baseline justify-between">
       <h2 className="m-0 text-[17px] font-semibold">{children}</h2>
       {derecha}
     </div>
@@ -41,7 +41,7 @@ export function SectionTitle({ children, derecha }: { children: ReactNode; derec
 }
 
 export function Screen({ children }: { children: ReactNode }) {
-  return <div className="screen pt-safe flex flex-col gap-3.5 px-4 pb-6 lg:mx-auto lg:max-w-[1240px] lg:px-8">{children}</div>
+  return <div className="screen pt-safe flex flex-col gap-3.5 px-4 pb-6 lg:mx-auto lg:max-w-[1760px] lg:px-8">{children}</div>
 }
 
 export function fechaCorta(iso: string) {

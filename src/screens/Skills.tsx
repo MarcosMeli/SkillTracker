@@ -43,7 +43,7 @@ export default function Skills({ nav }: { nav: Nav }) {
           </button>
         ))}
       </div>
-      <div className="screen-span flex flex-col gap-2 lg:grid lg:grid-cols-2 xl:grid-cols-3 lg:gap-3">
+      <div className="screen-span flex flex-col gap-2 lg:grid lg:grid-cols-2 xl:grid-cols-3 min-[100rem]:grid-cols-4 lg:gap-3">
         {lista.map((s) => {
           const a = avanceSkill(s, estado)
           const m = estado.marcas[s.id]
