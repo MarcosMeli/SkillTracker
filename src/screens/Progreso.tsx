@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Nav } from '../App'
 import Body from '../components/Body'
 import { IconChevron, IconTrash } from '../components/Icons'
@@ -8,6 +8,7 @@ import { catalogo, getSkill, GRUPOS, grupoDe, metricaNivel, MUSCULO_NOMBRE, unid
 import { avanceSkill, listoParaAvanzar, porcentajeMovilidad, porcentajePorGrupo, porcentajePorMusculo, porcentajeTotal, siguienteObjetivo } from '../lib/progreso'
 import { borrarRegistro, diaDe, useEstado } from '../lib/store'
 import { avisoSobrecarga, rachaDias, rachaSemanas, resumenSemanal, SERIES_OBJETIVO, seriesAPct, volumenSemanal, ZONAS } from '../lib/sesiones'
+import { useDesktop } from '../lib/desktop'
 import { compartirImagen, imagenProgreso } from '../lib/compartir'
 import Calendario from '../components/Calendario'
 import NotaSheet from '../components/NotaSheet'
@@ -30,6 +31,7 @@ export default function Progreso({ nav }: { nav: Nav }) {
     segGuardado = s
     setSegState(s)
   }
+  const desktop = useDesktop()
   return (
     <Screen>
       <Header
@@ -40,6 +42,8 @@ export default function Progreso({ nav }: { nav: Nav }) {
           </button>
         }
       />
+      {desktop ? <Tablero nav={nav} /> : (
+      <>
       <Segmented
         opciones={[
           { id: 'cuerpo', label: 'Cuerpo' },
@@ -56,15 +60,39 @@ export default function Progreso({ nav }: { nav: Nav }) {
       {seg === 'skills' && <MisSkills nav={nav} />}
       {seg === 'historial' && <Historial nav={nav} />}
       {seg === 'logros' && <Logros nav={nav} />}
+      </>
+      )}
     </Screen>
   )
 }
 
-function TiempoTab({ nav }: { nav: Nav }) {
-  return <Tiempo estado={useEstado()} onAbrir={nav.abrirSkill} />
+function TiempoTab({ nav, enTablero = false }: { nav: Nav; enTablero?: boolean }) {
+  return <Tiempo inicial={enTablero ? 6 : 30} estado={useEstado()} onAbrir={nav.abrirSkill} />
 }
 
-function Cuerpo({ nav }: { nav: Nav }) {
+/** Escritorio: las cinco pestañas del móvil a la vez, una por columna. */
+function Tablero({ nav }: { nav: Nav }) {
+  return (
+    <div className="screen-span grid grid-cols-2 items-start gap-x-6 gap-y-8 xl:grid-cols-3 min-[100rem]:grid-cols-4">
+      <Panel titulo="Cuerpo"><Cuerpo nav={nav} enTablero /></Panel>
+      <Panel titulo="Tiempo"><TiempoTab nav={nav} enTablero /></Panel>
+      <Panel titulo="Mis skills"><MisSkills nav={nav} /></Panel>
+      <Panel titulo="Historial"><Historial nav={nav} enTablero /></Panel>
+      <Panel titulo="Logros" className="col-span-2 min-[100rem]:col-span-4"><Logros nav={nav} /></Panel>
+    </div>
+  )
+}
+
+function Panel({ titulo, className = '', children }: { titulo: string; className?: string; children: ReactNode }) {
+  return (
+    <section aria-label={titulo} className={`flex min-w-0 flex-col gap-3.5 ${className}`}>
+      <h2 className="m-0 text-xl font-bold">{titulo}</h2>
+      {children}
+    </section>
+  )
+}
+
+function Cuerpo({ nav, enTablero = false }: { nav: Nav; enTablero?: boolean }) {
   const estado = useEstado()
   const pg = useMemo(() => porcentajePorGrupo(estado), [estado])
   const pm = useMemo(() => porcentajePorMusculo(estado), [estado])
@@ -241,6 +269,9 @@ function Cuerpo({ nav }: { nav: Nav }) {
         </div>
       )}
 
+      {/* en el tablero ya está el historial al lado */}
+      {!enTablero && (
+      <>
       <SectionTitle>Últimas marcas</SectionTitle>
       <Card className="flex flex-col">
         {ultimas.length === 0 && <p className="m-0 p-4 text-sm text-muted">Todavía no registraste nada. Toca + para empezar.</p>}
@@ -264,6 +295,8 @@ function Cuerpo({ nav }: { nav: Nav }) {
           )
         })}
       </Card>
+      </>
+      )}
     </>
   )
 }
@@ -315,7 +348,10 @@ function MisSkills({ nav }: { nav: Nav }) {
   )
 }
 
-function Historial({ nav }: { nav: Nav }) {
+/** Días que enseña el historial en el tablero antes de pedir ver todo. */
+const DIAS_TABLERO = 4
+
+function Historial({ nav, enTablero = false }: { nav: Nav; enTablero?: boolean }) {
   const estado = useEstado()
   const [notaDia, setNotaDia] = useState<string | null>(null)
   const grupos = new Map<string, typeof estado.historial>()
@@ -324,6 +360,9 @@ function Historial({ nav }: { nav: Nav }) {
     if (!grupos.has(k)) grupos.set(k, [])
     grupos.get(k)!.push(r)
   }
+  const [todo, setTodo] = useState(false)
+  const dias = [...grupos.entries()]
+  const recortado = enTablero && !todo && dias.length > DIAS_TABLERO
   const racha = rachaDias(estado)
   const semanas = rachaSemanas(estado)
   return (
@@ -340,7 +379,7 @@ function Historial({ nav }: { nav: Nav }) {
       </div>
       <Calendario estado={estado} onDia={setNotaDia} />
       {estado.historial.length === 0 && <p className="text-sm text-muted">Sin registros todavía.</p>}
-      {[...grupos.entries()].map(([dia, rs]) => {
+      {(recortado ? dias.slice(0, DIAS_TABLERO) : dias).map(([dia, rs]) => {
         const nota = estado.notas?.[dia]
         return (
         <div key={dia} className="flex flex-col gap-1.5">
@@ -384,6 +423,11 @@ function Historial({ nav }: { nav: Nav }) {
         </div>
         )
       })}
+      {recortado && (
+        <button onClick={() => setTodo(true)} className="h-10 rounded-xl bg-card text-[13px] font-semibold text-accent">
+          Ver los {dias.length} días
+        </button>
+      )}
       {notaDia && <NotaSheet dia={notaDia} onClose={() => setNotaDia(null)} />}
     </div>
   )
@@ -397,7 +441,7 @@ function Logros({ nav }: { nav: Nav }) {
   const hitos = LOGROS.filter((l) => l.tipo === 'hito')
   const n = (lista: typeof LOGROS) => lista.filter((l) => conseguidos[l.id]).length
   const grid = (lista: typeof LOGROS) => (
-    <div className="grid grid-cols-3 gap-2">
+    <div className="grid grid-cols-3 gap-2 lg:grid-cols-[repeat(auto-fill,minmax(100px,1fr))]">
       {lista.map((l) => {
         const ok = !!conseguidos[l.id]
         const p = l.progreso(estado)

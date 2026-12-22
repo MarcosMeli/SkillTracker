@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Nav } from '../App'
 import { IconChevron } from '../components/Icons'
 import { TEMAS, getTema } from '../lib/tema'
@@ -13,10 +13,67 @@ import { catalogo } from '../lib/catalogo'
 import Lesiones from '../components/Lesiones'
 import { detectorOffline } from '../lib/pose'
 import { notificacionDePrueba, pedirPermiso, permisoNotificaciones, type PermisoNoti } from '../lib/notificaciones'
+import { useDesktop } from '../lib/desktop'
 import { cerrarSesion, enviarMagicLink, useSync } from '../lib/sync'
+
+const PARTES = [
+  { id: 'cuenta', nombre: 'Cuenta y amigos', desc: 'Sincronización, retos' },
+  { id: 'cuerpo', nombre: 'Cuerpo y fuerza', desc: 'Altura, peso, kg que mueves' },
+  { id: 'lesiones', nombre: 'Lesiones', desc: 'Molestias y adaptaciones' },
+  { id: 'avisos', nombre: 'Avisos', desc: 'Recordatorio, notificaciones' },
+  { id: 'aspecto', nombre: 'Aspecto', desc: 'Color, nombres de ejercicios' },
+  { id: 'salud', nombre: 'Salud y otras apps', desc: 'Apple Salud, Strava, CSV' },
+  { id: 'datos', nombre: 'Datos', desc: 'Copia, test inicial, reiniciar' },
+  { id: 'app', nombre: 'Sobre la app', desc: 'Sin conexión, atajos, fuentes' },
+] as const
+type Parte = (typeof PARTES)[number]['id']
+
+// recuerda la parte abierta al volver de otra pantalla
+let parteGuardada: Parte = 'cuenta'
+
+/** Parte elegida en el submenú de escritorio; null en el móvil, donde se ven todas seguidas. */
+const Activa = createContext<Parte | null>(null)
+const ParteActiva = Activa.Provider
+
+/** Bloque del perfil. En escritorio solo se ve si su parte está elegida en el submenú. */
+function Seccion({ de, titulo, children }: { de: Parte; titulo?: string; children: ReactNode }) {
+  const activa = useContext(Activa)
+  if (activa && activa !== de) return null
+  return (
+    <section className="flex min-w-0 flex-col gap-3.5">
+      {titulo && <SectionTitle>{titulo}</SectionTitle>}
+      {children}
+    </section>
+  )
+}
+
+function Submenu({ parte, onChange }: { parte: Parte; onChange: (p: Parte) => void }) {
+  return (
+    <nav aria-label="Partes del perfil" className="sticky top-5 flex flex-col gap-1">
+      {PARTES.map((p) => (
+        <button
+          key={p.id}
+          onClick={() => onChange(p.id)}
+          aria-current={parte === p.id ? 'true' : undefined}
+          className={`flex flex-col gap-0.5 rounded-xl px-3.5 py-2.5 text-left ${parte === p.id ? 'bg-card' : 'hover:bg-card/60'}`}
+        >
+          <span className={`text-sm font-semibold ${parte === p.id ? 'text-accent' : ''}`}>{p.nombre}</span>
+          <span className="text-xs text-muted">{p.desc}</span>
+        </button>
+      ))}
+    </nav>
+  )
+}
 
 export default function Perfil({ nav }: { nav: Nav }) {
   const sync = useSync()
+  const desktop = useDesktop()
+  const [parte, setParteState] = useState<Parte>(parteGuardada)
+  const setParte = (p: Parte) => {
+    parteGuardada = p
+    setParteState(p)
+    setMsg(null)
+  }
   const [email, setEmail] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
   const estado = useEstado()
@@ -85,8 +142,11 @@ export default function Perfil({ nav }: { nav: Nav }) {
   return (
     <Screen>
       <Header titulo="Perfil" />
-
-      <SectionTitle>Sincronización</SectionTitle>
+      <ParteActiva value={desktop ? parte : null}>
+      <div className="screen-span contents lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:items-start lg:gap-8">
+      {desktop && <Submenu parte={parte} onChange={setParte} />}
+      <div className="contents lg:grid lg:items-start lg:gap-x-6 lg:gap-y-8 xl:grid-cols-2">
+      <Seccion de="cuenta" titulo="Sincronización">
       <Card className="flex flex-col gap-3 p-3.5">
         <div className="flex items-center justify-between text-sm">
           <span className="text-muted">Estado</span>
@@ -152,7 +212,9 @@ export default function Perfil({ nav }: { nav: Nav }) {
           </div>
         )}
       </Card>
+      </Seccion>
 
+      <Seccion de="cuenta">
       <button onClick={nav.amigos} className="flex items-center gap-3 rounded-2xl bg-card px-3.5 py-3 text-left">
         <span className="flex flex-1 flex-col">
           <span className="text-[15px] font-semibold">Amigos y retos</span>
@@ -160,11 +222,13 @@ export default function Perfil({ nav }: { nav: Nav }) {
         </span>
         <IconChevron className="text-muted" />
       </button>
+      </Seccion>
 
-      <SectionTitle>Lesiones</SectionTitle>
+      <Seccion de="lesiones" titulo="Lesiones">
       <Lesiones onAbrirSkill={nav.abrirSkill} />
+      </Seccion>
 
-      <SectionTitle>Tu cuerpo</SectionTitle>
+      <Seccion de="cuerpo" titulo="Tu cuerpo">
       <Card className="flex flex-col gap-3 p-3.5">
         <form
           className="flex items-center gap-2"
@@ -224,8 +288,9 @@ export default function Perfil({ nav }: { nav: Nav }) {
           </span>
         )}
       </Card>
+      </Seccion>
 
-      <SectionTitle>Cuántos kg mueves</SectionTitle>
+      <Seccion de="cuerpo" titulo="Cuántos kg mueves">
       <Card className="flex flex-col gap-2 p-3.5">
         {kgActual ? (
           <>
@@ -262,11 +327,12 @@ export default function Perfil({ nav }: { nav: Nav }) {
             </span>
           </>
         ) : (
-          <span className="text-xs text-muted">Guarda tu peso abajo para ver cuántos kg mueves en cada ejercicio (una flexión ≈ 64 % de tu peso, una dominada ≈ 95 %).</span>
+          <span className="text-xs text-muted">Guarda tu peso corporal para ver cuántos kg mueves en cada ejercicio (una flexión ≈ 64 % de tu peso, una dominada ≈ 95 %).</span>
         )}
       </Card>
+      </Seccion>
 
-      <SectionTitle>Peso corporal y fuerza relativa</SectionTitle>
+      <Seccion de="cuerpo" titulo="Peso corporal y fuerza relativa">
       <Card className="flex flex-col gap-3 p-3.5">
         <form
           className="flex items-center gap-2"
@@ -312,8 +378,9 @@ export default function Perfil({ nav }: { nav: Nav }) {
         )}
         <span className="text-[11px] text-muted">Fuerza relativa = 1RM estimado (peso + lastre, fórmula de Epley) / tu peso.</span>
       </Card>
+      </Seccion>
 
-      <SectionTitle>Recordatorio de entreno</SectionTitle>
+      <Seccion de="avisos" titulo="Recordatorio de entreno">
       <Card className="flex flex-col gap-3 p-3.5">
         <div className="grid grid-cols-7 gap-1">
           {['D', 'L', 'M', 'X', 'J', 'V', 'S'].map((d, i) => (
@@ -337,8 +404,9 @@ export default function Perfil({ nav }: { nav: Nav }) {
         </button>
         <span className="text-xs text-muted">Crea un evento semanal con aviso en tu calendario (iPhone, Android o Google Calendar), que te recuerda entrenar aunque la app esté cerrada.</span>
       </Card>
+      </Seccion>
 
-      <SectionTitle>Nombres de los ejercicios</SectionTitle>
+      <Seccion de="aspecto" titulo="Nombres de los ejercicios">
       <Card className="flex flex-col gap-3 p-3.5">
         <div className="grid grid-cols-2 gap-2">
           {(
@@ -363,8 +431,9 @@ export default function Perfil({ nav }: { nav: Nav }) {
         </div>
         <span className="text-xs text-muted">Cambia cómo se llaman las skills y sus progresiones en toda la app. Tus registros no cambian.</span>
       </Card>
+      </Seccion>
 
-      <SectionTitle>Color de la app</SectionTitle>
+      <Seccion de="aspecto" titulo="Color de la app">
       <Card className="flex flex-col gap-3 p-3.5">
         <div className="grid grid-cols-7 gap-2">
           {TEMAS.map((t) => (
@@ -384,8 +453,9 @@ export default function Perfil({ nav }: { nav: Nav }) {
           {tema.fondos ? ': dorado sobre negro puro, como los badges.' : '. Se guarda en tu perfil y se sincroniza entre dispositivos.'}
         </span>
       </Card>
+      </Seccion>
 
-      <SectionTitle>Salud y otras apps</SectionTitle>
+      <Seccion de="salud" titulo="Salud y otras apps">
       <Card className="flex flex-col gap-3 p-3.5">
         {ses[0] ? (
           <div className="flex items-center justify-between text-sm">
@@ -436,8 +506,9 @@ export default function Perfil({ nav }: { nav: Nav }) {
           </div>
         )}
       </Card>
+      </Seccion>
 
-      <SectionTitle>Notificaciones (prueba)</SectionTitle>
+      <Seccion de="avisos" titulo="Notificaciones (prueba)">
       <Card className="flex flex-col gap-2.5 p-3.5">
         <div className="flex items-center justify-between text-sm">
           <span className="text-muted">Permiso</span>
@@ -467,8 +538,9 @@ export default function Perfil({ nav }: { nav: Nav }) {
                 : 'Pide permiso si hace falta y programa un aviso. Puedes salir de la app o bloquear el móvil: si llega, el móvil muestra notificaciones de la app.'}
         </span>
       </Card>
+      </Seccion>
 
-      <SectionTitle>Sin conexión</SectionTitle>
+      <Seccion de="app" titulo="Sin conexión">
       <Card className="flex items-center gap-3 p-3.5">
         <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${offline ? 'bg-accent' : 'bg-chip'}`} />
         <span className="flex flex-1 flex-col text-sm">
@@ -480,8 +552,9 @@ export default function Perfil({ nav }: { nav: Nav }) {
           </span>
         </span>
       </Card>
+      </Seccion>
 
-      <SectionTitle>Accesos rápidos</SectionTitle>
+      <Seccion de="app" titulo="Accesos rápidos">
       <Card className="flex flex-col gap-1.5 p-3.5 text-[13px] text-muted">
         <span>
           Con la app instalada en la pantalla de inicio, <b className="text-fg">mantén pulsado el icono</b> para ir directo a <b className="text-fg">Registrar serie</b>,{' '}
@@ -489,8 +562,9 @@ export default function Perfil({ nav }: { nav: Nav }) {
         </span>
         <span>En iPhone: Atajos › nuevo atajo › "Abrir URL" con {window.location.origin + window.location.pathname}?accion=registrar y añádelo a inicio.</span>
       </Card>
+      </Seccion>
 
-      <SectionTitle>Copia de seguridad y datos</SectionTitle>
+      <Seccion de="datos" titulo="Copia de seguridad y datos">
       <Card className="flex flex-col">
         <CopiaSeguridad />
         <button onClick={nav.onboarding} className="border-b border-card-2 px-3.5 py-3 text-left text-sm">
@@ -503,13 +577,18 @@ export default function Perfil({ nav }: { nav: Nav }) {
           Volver al perfil inicial
         </button>
       </Card>
-      {msg && <p className="m-0 text-sm text-accent-soft">{msg}</p>}
+      </Seccion>
+      {msg && <p className="m-0 lg:col-span-full text-sm text-accent-soft">{msg}</p>}
 
-      <SectionTitle>Fuentes</SectionTitle>
+      <Seccion de="app" titulo="Fuentes">
       <p className="m-0 text-xs leading-relaxed text-muted">
         Progresiones basadas en guías públicas de r/bodyweightfitness. Nombres de músculos según free-exercise-db (Unlicense). El % de cada músculo suma
         el nivel alcanzado en cada skill que lo trabaja: principal pesa 1, secundario 0,5.
       </p>
+      </Seccion>
+      </div>
+      </div>
+      </ParteActiva>
     </Screen>
   )
 }

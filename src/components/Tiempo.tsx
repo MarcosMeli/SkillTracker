@@ -11,12 +11,12 @@ import type { Estado } from '../lib/types'
 
 const DIA = 86400000
 
-export default function Tiempo({ estado, onAbrir }: { estado: Estado; onAbrir: (id: string) => void }) {
+export default function Tiempo({ estado, onAbrir, inicial = 30 }: { estado: Estado; onAbrir: (id: string) => void; /** desbloqueos que se ven de entrada */ inicial?: number }) {
   if (!primeraFecha(estado)) return <p className="text-sm text-muted">Todavía no hay nada que mostrar. Registra tu primera marca con +.</p>
   return (
     <>
       <CuerpoEnElTiempo estado={estado} />
-      <Linea estado={estado} onAbrir={onAbrir} />
+      <Linea estado={estado} onAbrir={onAbrir} inicial={inicial} />
     </>
   )
 }
@@ -95,9 +95,9 @@ function CuerpoEnElTiempo({ estado }: { estado: Estado }) {
   )
 }
 
-function Linea({ estado, onAbrir }: { estado: Estado; onAbrir: (id: string) => void }) {
+function Linea({ estado, onAbrir, inicial }: { estado: Estado; onAbrir: (id: string) => void; inicial: number }) {
   const { inicio, eventos } = useMemo(() => lineaDeSkills(estado), [estado])
-  const [limite, setLimite] = useState(30)
+  const [limite, setLimite] = useState(inicial)
   const meses = new Map<string, Desbloqueo[]>()
   for (const d of eventos.slice(0, limite)) {
     const m = new Date(d.fecha).toLocaleDateString('es', { month: 'long', year: 'numeric' })
