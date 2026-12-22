@@ -44,3 +44,14 @@ input { font-family: inherit; }
 }
 input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+
+/* Escritorio: las pantallas se reparten en columnas en vez de apilarse como en el móvil */
+@media (min-width: 1024px) {
+  .screen { display: block; column-count: 2; column-gap: 20px; }
+  .screen > * { margin-bottom: 14px; break-inside: avoid; }
+  .screen > .screen-span { column-span: all; }
+  .screen > .screen-span:first-child { margin-top: 0; }
+}
+@media (min-width: 1536px) {
+  .screen { column-count: 3; }
+}

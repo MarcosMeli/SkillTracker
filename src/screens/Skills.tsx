@@ -32,7 +32,7 @@ export default function Skills({ nav }: { nav: Nav }) {
         <Arbol estado={estado} nav={nav} />
       ) : (
       <>
-      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+      <div className="screen-span no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:flex-wrap lg:px-0">
         {[{ id: 'todas' as const, nombre: 'Todas' }, ...GRUPOS, { id: 'movilidad' as const, nombre: 'Movilidad' }].map((g) => (
           <button
             key={g.id}
@@ -44,7 +44,7 @@ export default function Skills({ nav }: { nav: Nav }) {
           </button>
         ))}
       </div>
-      <div className="flex flex-col gap-2">
+      <div className="screen-span flex flex-col gap-2 lg:grid lg:grid-cols-2 xl:grid-cols-3 lg:gap-3">
         {lista.map((s) => {
           const a = avanceSkill(s, estado)
           const m = estado.marcas[s.id]

@@ -49,7 +49,7 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
   )
 
   return (
-    <div className="pt-safe flex flex-col gap-3.5 px-4 pb-6">
+    <div className="screen pt-safe flex flex-col gap-3.5 px-4 pb-6 lg:mx-auto lg:max-w-[1240px] lg:px-8">
       <button onClick={onBack} className="-ml-2 flex h-9 items-center gap-1 self-start text-[15px] text-accent">
         <IconAtras /> Volver
       </button>

@@ -92,7 +92,7 @@ export default function Amigos({ nav, onBack }: { nav: Nav; onBack: () => void }
   const marcaDe = (id: string, skillId: string) => (id === yoId ? miResumen.marcas[skillId] : amigos.find((a) => a.user_id === id)?.resumen.marcas[skillId])
 
   return (
-    <div className="pt-safe flex flex-col gap-3.5 px-4 pb-6">
+    <div className="screen pt-safe flex flex-col gap-3.5 px-4 pb-6 lg:mx-auto lg:max-w-[1240px] lg:px-8">
       <div className="flex items-center gap-2">
         <button onClick={onBack} aria-label="Volver" className="-ml-2 flex h-10 w-10 items-center justify-center text-accent">
           <IconAtras />
