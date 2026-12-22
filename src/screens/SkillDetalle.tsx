@@ -15,6 +15,11 @@ import { soportaReps } from '../lib/reps'
 import { REQUISITOS_MOVILIDAD } from '../data/movilidad'
 import { cargaNivel, type Carga } from '../lib/carga'
 import { pesoActual } from '../lib/store'
+import { AgarreSkill, ErroresComunes } from '../components/Tecnica'
+import { BandasSkill } from '../components/Bandas'
+import { bandaPorId } from '../lib/bandas'
+import { resumenVelocidad } from '../lib/velocidad'
+import { useModulos } from '../components/Modulos'
 import QueFalta from '../components/QueFalta'
 import { etiquetaCalidad } from '../lib/calidad'
 import { etiquetaModo } from '../lib/intervalos'
@@ -22,6 +27,7 @@ import { adaptacion, NOMBRE_ZONA } from '../lib/lesiones'
 
 export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav; onBack: () => void }) {
   const estado = useEstado()
+  const on = useModulos()
   const s = getSkill(id)
   const m = s ? estado.marcas[s.id] : undefined
   const nivel = m?.nivel ?? -1
@@ -78,6 +84,7 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
       })()}
 
       {(() => {
+        if (!on('movilidad')) return null
         const req = (REQUISITOS_MOVILIDAD[s.id] ?? []).filter((r) => Math.max(nivel, trabajo) >= r.desde && (estado.marcas[r.skillId]?.nivel ?? -1) < r.nivel)
         if (!req.length) return null
         return (
@@ -138,7 +145,7 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
         Registrar {metricaNivel(s, Math.max(nivel, 0)) === 'segundos' ? 'tiempo' : 'repeticiones'}
       </button>
       <div className="-mt-1 flex gap-2">
-        {soportaPose(s.id) && metricaNivel(s, Math.min(trabajo, s.progresiones.length - 1)) === 'segundos' && (
+        {on('camara') && soportaPose(s.id) && metricaNivel(s, Math.min(trabajo, s.progresiones.length - 1)) === 'segundos' && (
           <button
             onClick={() => nav.hold(s.id, Math.min(trabajo, s.progresiones.length - 1), true)}
             className="flex h-11 flex-1 flex-col items-center justify-center rounded-2xl bg-card text-[13px] leading-tight font-semibold"
@@ -147,7 +154,7 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
             <span className="text-[10px] font-normal text-muted">arranca y para solo</span>
           </button>
         )}
-        {soportaReps(s.id, Math.min(trabajo, s.progresiones.length - 1)) && metricaNivel(s, Math.min(trabajo, s.progresiones.length - 1)) === 'reps' && (
+        {on('camara') && soportaReps(s.id, Math.min(trabajo, s.progresiones.length - 1)) && metricaNivel(s, Math.min(trabajo, s.progresiones.length - 1)) === 'reps' && (
           <button
             onClick={() => nav.reps(s.id, Math.min(trabajo, s.progresiones.length - 1))}
             className="flex h-11 flex-1 flex-col items-center justify-center rounded-2xl bg-card text-[13px] leading-tight font-semibold"
@@ -156,7 +163,7 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
             <span className="text-[10px] font-normal text-muted">cuenta y avisa si son parciales</span>
           </button>
         )}
-        {!esMovilidad(s) && <button
+        {on('camara') && !esMovilidad(s) && <button
           onClick={() => nav.comparar(s.id, Math.min(trabajo, s.progresiones.length - 1))}
           className="flex h-11 flex-1 flex-col items-center justify-center rounded-2xl bg-card text-[13px] leading-tight font-semibold"
         >
@@ -167,8 +174,8 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
 
       {(() => {
         const c = comparar(s, estado)
-        if (!c) return null
-        const fr = fuerzaRelativa(estado).find((f) => f.skillId === s.id)
+        if (!c || !on('test')) return null
+        const fr = on('kg') ? fuerzaRelativa(estado).find((f) => f.skillId === s.id) : undefined
         return (
           <>
             <SectionTitle>Tu nivel</SectionTitle>
@@ -212,6 +219,8 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
         </>
       )}
 
+      {on('bandas') && <BandasSkill estado={estado} skillId={s.id} />}
+
       <SectionTitle>Progresiones</SectionTitle>
       <div className="flex flex-col gap-2">
         {s.progresiones.map((p, i) => {
@@ -242,7 +251,7 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
                     {g && (
                       <span className="text-xs text-muted">
                         Avanza con {g.series} × {g.meta} {u(i, g.meta)}
-                        {cargaNivel(estado, s.id, i) && ` · ≈ ${cargaNivel(estado, s.id, i)!.kg} kg`}
+                        {on('kg') && cargaNivel(estado, s.id, i) && ` · ≈ ${cargaNivel(estado, s.id, i)!.kg} kg`}
                       </span>
                     )}
                   </span>
@@ -262,7 +271,7 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
                   </div>
                   {(() => {
                     const c = cargaNivel(estado, s.id, i)
-                    return c ? <CargaInfo c={c} /> : null
+                    return c && on('kg') ? <CargaInfo c={c} /> : null
                   })()}
                   <div className="rounded-xl bg-goal px-3 py-2 text-[13px]">
                     <span className="font-semibold text-accent-soft">Cuándo avanzar: </span>
@@ -283,7 +292,7 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
           )
         })}
       </div>
-      {!pesoActual(estado) && (
+      {on('kg') && !pesoActual(estado) && (
         <button onClick={() => nav.irA('perfil')} className="-mt-1 self-start px-1 text-left text-xs text-accent">
           Guarda tu peso en Perfil para ver cuántos kg mueves en cada paso →
         </button>
@@ -295,6 +304,9 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
         </a>
         .
       </p>
+
+      {on('errores') && <ErroresComunes skillId={s.id} />}
+      {on('agarres') && <AgarreSkill skillId={s.id} />}
 
       <SectionTitle>Músculos</SectionTitle>
       <Card className="flex flex-col gap-2.5 p-3.5">
@@ -310,10 +322,10 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
         </span>
       </Card>
 
-      {!completa && <QueFalta estado={estado} skillId={s.id} nav={nav} />}
+      {!completa && on('faltan') && <QueFalta estado={estado} skillId={s.id} nav={nav} />}
 
-      {s.fuerza.length > 0 && <SectionTitle>Fuerza para llegar</SectionTitle>}
-      {s.fuerza.length > 0 && <Card className="flex flex-col">
+      {on('fuerza') && s.fuerza.length > 0 && <SectionTitle>Fuerza para llegar</SectionTitle>}
+      {on('fuerza') && s.fuerza.length > 0 && <Card className="flex flex-col">
         {s.fuerza.map((f, i) => (
           <a
             key={f}
@@ -340,6 +352,8 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
                     {fechaCorta(r.fecha)}
                     {r.modo && ` · ${etiquetaModo(r.modo)}${r.total ? `, ${r.total} en total` : ''}`}
                     {r.calidad !== undefined && ` · calidad ${r.calidad} (${etiquetaCalidad(r.calidad).toLowerCase()})`}
+                    {r.banda && ` · banda ${bandaPorId(r.banda)?.nombre.toLowerCase()}`}
+                    {r.repDs && resumenVelocidad(r.repDs) && ` · ${resumenVelocidad(r.repDs)}`}
                   </span>
                 </span>
                 <span className="text-sm font-semibold">

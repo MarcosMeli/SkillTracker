@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { catalogo, getSkill, progresionesOriginales } from './catalogo'
-import type { ConfigGtg, Cuerpo, Deload, Estado, Flow, Lesion, ModoIntervalo, NotaSesion, Recordatorio, Registro } from './types'
+import type { Congelacion, ConfigGtg, ConfigModulos, Cuerpo, Deload, Estado, Flow, Lesion, ModoIntervalo, NotaSesion, Recordatorio, Registro } from './types'
 
 const KEY = 'skilltracker:v1'
 const listeners = new Set<() => void>()
@@ -53,6 +53,8 @@ export interface ResultadoTest {
   composicion?: Cuerpo['composicion']
   /** skillId -> nivel dominado y mejor marca en ese nivel (0 = sin dato) */
   marcas: Record<string, { nivel: number; valor: number }>
+  /** nivel de la app elegido (solo la primera vez) */
+  nivelApp?: ConfigModulos['nivel']
 }
 
 /** Guarda el test inicial: desbloquea las progresiones que ya dominas y registra tus marcas como test. */
@@ -73,6 +75,7 @@ export function completarOnboarding(t: ResultadoTest) {
     historial: [...historial, ...base.historial],
     pesos: t.kg ? [...(base.pesos ?? []), { fecha, kg: t.kg }] : base.pesos,
     cuerpo,
+    modulos: t.nivelApp ? { nivel: t.nivelApp, fecha } : base.modulos,
     onboarding: fecha,
     actualizado: fecha,
   })
@@ -81,7 +84,7 @@ export function completarOnboarding(t: ResultadoTest) {
 /** Marca el test inicial como saltado (empiezas con todo bloqueado). */
 export function saltarOnboarding() {
   const fecha = ahora()
-  setEstado({ ...estado, onboarding: fecha, actualizado: fecha })
+  setEstado({ ...estado, modulos: estado.modulos ?? { nivel: 'nuevo', auto: true, fecha }, onboarding: fecha, actualizado: fecha })
 }
 
 function cargar(): Estado {
@@ -127,7 +130,7 @@ export function useEstado(): Estado {
 }
 
 /** Registra una marca: guarda en el historial y sube el nivel/valor si mejora. */
-export function registrar(skillId: string, nivel: number, valor: number, opts: { test?: boolean; lastre?: number; gtg?: boolean; calidad?: number; modo?: ModoIntervalo; total?: number } = {}) {
+export function registrar(skillId: string, nivel: number, valor: number, opts: { test?: boolean; lastre?: number; gtg?: boolean; calidad?: number; modo?: ModoIntervalo; total?: number; banda?: number; repDs?: number[] } = {}) {
   const fecha = ahora()
   const prev = estado.marcas[skillId]
   const mejora = !prev || nivel > prev.nivel || (nivel === prev.nivel && valor >= prev.valor)
@@ -138,6 +141,8 @@ export function registrar(skillId: string, nivel: number, valor: number, opts: {
   if (opts.calidad !== undefined) r.calidad = Math.round(opts.calidad)
   if (opts.modo) r.modo = opts.modo
   if (opts.total) r.total = opts.total
+  if (opts.banda) r.banda = opts.banda
+  if (opts.repDs?.length) r.repDs = opts.repDs
   setEstado({
     ...estado,
     marcas: mejora ? { ...estado.marcas, [skillId]: { nivel, valor, fecha } } : estado.marcas,
@@ -184,18 +189,6 @@ export function borrarRegistro(id: string) {
 
 export function reiniciar() {
   setEstado(estadoInicial())
-}
-
-export function exportar(): string {
-  return JSON.stringify(estado, null, 2)
-}
-
-export function importar(json: string) {
-  const e = JSON.parse(json) as Estado
-  if (!e || e.version !== 1 || typeof e.marcas !== 'object' || !Array.isArray(e.historial)) {
-    throw new Error('Archivo no válido')
-  }
-  setEstado({ ...e, actualizado: ahora() })
 }
 
 export function registrarPeso(kg: number) {
@@ -300,4 +293,26 @@ export function guardarFlow(f: Omit<Flow, 'id' | 'fecha'> & { id?: string }): st
 export function borrarFlow(id: string) {
   const fecha = ahora()
   setEstado({ ...estado, flows: (estado.flows ?? []).filter((x) => x.id !== id), borrados: { ...(estado.borrados ?? {}), ['f:' + id]: fecha }, actualizado: fecha })
+}
+
+/** Congela la racha entre dos días (YYYY-MM-DD, incluidos). */
+export function congelarRacha(c: Pick<Congelacion, 'desde' | 'hasta' | 'motivo'>) {
+  const fecha = ahora()
+  setEstado({ ...estado, congelados: [{ ...c, id: uid(), fecha }, ...(estado.congelados ?? [])], actualizado: fecha })
+}
+
+/** Cancela una congelación (los días que faltan dejan de estar congelados). */
+export function cancelarCongelacion(id: string) {
+  const fecha = ahora()
+  setEstado({ ...estado, congelados: (estado.congelados ?? []).map((c) => (c.id === id ? { ...c, cancelada: true, fecha } : c)), actualizado: fecha })
+}
+
+export function guardarModulos(m: Omit<ConfigModulos, 'fecha' | 'auto'>) {
+  const fecha = ahora()
+  setEstado({ ...estado, modulos: { ...m, fecha }, actualizado: fecha })
+}
+
+/** Reemplaza el estado por el de una copia de seguridad. */
+export function reemplazarEstado(e: Estado) {
+  setEstado({ ...e, actualizado: ahora() })
 }

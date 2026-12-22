@@ -26,15 +26,25 @@ function restarDias(d: Date, n: number) {
   return x
 }
 
-/** Racha de días seguidos entrenando (cuenta si el último fue hoy o ayer). */
+/** ¿Ese día (YYYY-MM-DD) tiene la racha congelada? */
+export function estaCongelado(e: Estado, dia: string): boolean {
+  return (e.congelados ?? []).some((c) => !c.cancelada && c.desde <= dia && dia <= c.hasta)
+}
+
+/**
+ * Racha de días seguidos entrenando (cuenta si el último fue hoy o ayer).
+ * Los días congelados (viaje, enfermedad) no rompen la racha, pero tampoco suman.
+ */
 export function rachaDias(e: Estado, hoy = new Date()): number {
   const dias = diasEntrenados(e)
-  let i = dias.has(diaDe(hoy)) ? 0 : 1
-  if (!dias.has(diaDe(restarDias(hoy, i)))) return 0
+  let i = 0
+  // hoy todavía puedes entrenar: si no lo hiciste aún, se empieza a contar desde ayer
+  if (!dias.has(diaDe(hoy)) && !estaCongelado(e, diaDe(hoy))) i = 1
   let n = 0
-  while (dias.has(diaDe(restarDias(hoy, i)))) {
-    n++
-    i++
+  for (; i < 5000; i++) {
+    const d = diaDe(restarDias(hoy, i))
+    if (dias.has(d)) n++
+    else if (!estaCongelado(e, d)) break
   }
   return n
 }
@@ -46,25 +56,30 @@ function lunes(d: Date) {
   return x
 }
 
-/** Semanas seguidas con al menos `min` días entrenados (la semana actual cuenta si ya llegó). */
+/**
+ * Semanas seguidas con al menos `min` días entrenados (la semana actual cuenta si ya llegó).
+ * Una semana que no llega por tener días congelados se salta: ni suma ni rompe la racha.
+ */
 export function rachaSemanas(e: Estado, min = 2, hoy = new Date()): number {
   const dias = diasEntrenados(e)
-  const cuenta = (inicio: Date) => {
-    let c = 0
+  const mirar = (inicio: Date) => {
+    let entrenados = 0
+    let congelados = 0
     for (let k = 0; k < 7; k++) {
       const d = new Date(inicio)
       d.setDate(d.getDate() + k)
-      if (dias.has(diaDe(d))) c++
+      if (dias.has(diaDe(d))) entrenados++
+      else if (estaCongelado(e, diaDe(d))) congelados++
     }
-    return c
+    return entrenados >= min ? 'activa' : entrenados + congelados >= min ? 'congelada' : 'floja'
   }
   let sem = lunes(hoy)
-  let n = 0
-  if (cuenta(sem) >= min) n++
-  sem = restarDias(sem, 7)
-  while (cuenta(sem) >= min) {
-    n++
+  let n = mirar(sem) === 'activa' ? 1 : 0
+  for (let i = 0; i < 1000; i++) {
     sem = restarDias(sem, 7)
+    const t = mirar(sem)
+    if (t === 'floja') break
+    if (t === 'activa') n++
   }
   return n
 }

@@ -1,6 +1,10 @@
 import { useState } from 'react'
 import HoldTimer from '../components/HoldTimer'
 import RepCounter from '../components/RepCounter'
+import { useModulos } from '../components/Modulos'
+import TempoPlayer from '../components/TempoPlayer'
+import { SelectorBanda } from '../components/Bandas'
+import { CON_BANDA } from '../lib/bandas'
 import { soportaReps } from '../lib/reps'
 import { cargaNivel } from '../lib/carga'
 import { IconX } from '../components/Icons'
@@ -13,10 +17,15 @@ export const CON_LASTRE = ['dominadas-supinas', 'dominadas-prono', 'dominadas-an
 
 export default function Registrar({ inicial, onClose }: { inicial: { skillId?: string; nivel?: number }; onClose: () => void }) {
   const estado = useEstado()
+  const on = useModulos()
   // skills usadas recientemente: acceso en un toque
   const recientes = [...new Set(estado.historial.map((r) => r.skillId))].slice(0, 5)
   const [skillId, setSkillId] = useState(inicial.skillId ?? recientes[0] ?? catalogo.skills[0].id)
   const [lastre, setLastre] = useState(0)
+  // recuerda la banda de la última serie de la skill
+  const bandaDe = (id: string) => estado.historial.find((r) => r.skillId === id)?.banda ?? 0
+  const [banda, setBanda] = useState(() => bandaDe(inicial.skillId ?? recientes[0] ?? catalogo.skills[0].id))
+  const [tempo, setTempo] = useState(false)
   const [manosLibres, setManosLibres] = useState(false)
   const [contador, setContador] = useState(false)
   const s = getSkill(skillId)!
@@ -37,14 +46,19 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
     setNivel(m?.nivel ?? 0)
     setValor(m?.valor || (metricaNivel(sk, m?.nivel ?? 0) === 'segundos' ? 10 : 1))
     setLastre(0)
+    setBanda(bandaDe(id))
   }
 
   const guardar = () => {
     if (valor <= 0) return
-    registrar(skillId, nivel, valor, { lastre: CON_LASTRE.includes(skillId) && lastre > 0 ? lastre : undefined })
+    registrar(skillId, nivel, valor, { lastre: conLastre && lastre > 0 ? lastre : undefined, banda: conBanda && banda ? banda : undefined })
     onClose()
   }
 
+  // aunque el módulo esté apagado, el paso que pide banda o lastre ("Dominada con banda") lo muestra
+  const nombrePaso = s.progresiones[nivel]
+  const conLastre = CON_LASTRE.includes(skillId) && met === 'reps' && (on('kg') || /lastre|weighted/i.test(nombrePaso))
+  const conBanda = CON_BANDA.includes(skillId) && !lastre && (on('bandas') || /banda|banded/i.test(nombrePaso))
   const paso = met === 'segundos' ? 5 : 1
 
   return (
@@ -139,15 +153,21 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
           </div>
           {met === 'segundos' && (
             <button onClick={() => setManosLibres(true)} className="h-11 rounded-xl bg-card-2 text-sm font-semibold text-fg">
-              Cronómetro manos libres (voz y cámara)
+              Cronómetro manos libres
             </button>
           )}
-          {met === 'reps' && soportaReps(skillId, nivel) && (
+          {on('camara') && met === 'reps' && soportaReps(skillId, nivel) && (
             <button onClick={() => setContador(true)} className="h-11 rounded-xl bg-card-2 text-sm font-semibold text-fg">
               Contar reps con la cámara
             </button>
           )}
-          {CON_LASTRE.includes(skillId) && met === 'reps' && (
+          {on('tempo') && met === 'reps' && (
+            <button onClick={() => setTempo(true)} className="h-11 rounded-xl bg-card-2 text-sm font-semibold text-fg">
+              Serie con tempo (3-1-3)
+            </button>
+          )}
+          {conBanda && <SelectorBanda valor={banda} onChange={setBanda} />}
+          {conLastre && !(conBanda && banda > 0) && (
             <div className="flex items-center justify-between rounded-xl bg-card-2 px-3 py-1.5">
               <span className="text-sm text-muted">Lastre</span>
               <div className="flex items-center gap-2">
@@ -163,7 +183,7 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
           )}
           {(() => {
             const c = cargaNivel(estado, skillId, nivel, CON_LASTRE.includes(skillId) && met === 'reps' ? lastre : 0)
-            if (!c) return null
+            if (!c || !on('kg')) return null
             return (
               <span className="text-center text-xs text-muted">
                 {c.verbo === 'mueves' ? (
@@ -192,6 +212,18 @@ export default function Registrar({ inicial, onClose }: { inicial: { skillId?: s
           Guardar
         </button>
       </div>
+      {tempo && (
+        <TempoPlayer
+          skillId={skillId}
+          nivel={nivel}
+          reps={valor}
+          onClose={() => setTempo(false)}
+          onGuardar={(n) => {
+            setValor(n)
+            setTempo(false)
+          }}
+        />
+      )}
       {contador && (
         <RepCounter
           skillId={skillId}

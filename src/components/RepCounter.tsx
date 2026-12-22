@@ -4,6 +4,7 @@ import { getSkill } from '../lib/catalogo'
 import { guiaDe } from '../data/guias'
 import { cargarPose } from '../lib/pose'
 import { ContadorReps, reglaReps, type Punto } from '../lib/reps'
+import RitmoReps from './RitmoReps'
 import { registrar } from '../lib/store'
 import { cargaNivel } from '../lib/carga'
 import { getEstado } from '../lib/store'
@@ -18,6 +19,8 @@ export default function RepCounter({ skillId, nivel, onClose }: { skillId: strin
   const regla = reglaReps(skillId, nivel)!
   const meta = guiaDe(skillId, nivel)?.meta ?? s.objetivo
   const [reps, setReps] = useState(0)
+  /** duración de cada rep, en décimas de segundo */
+  const [ds, setDs] = useState<number[]>([])
   const [parciales, setParciales] = useState(0)
   const [listo, setListo] = useState(false)
   const [angulo, setAngulo] = useState<number | null>(null)
@@ -51,7 +54,7 @@ export default function RepCounter({ skillId, nivel, onClose }: { skillId: strin
           if (!vivo) return
           if (v.readyState >= 2) {
             const res = lm.detectForVideo(v, performance.now())
-            const ev = contador.pasoPose((res.landmarks[0] ?? []) as Punto[])
+            const ev = contador.pasoPose((res.landmarks[0] ?? []) as Punto[], performance.now())
             const ang = contador.angulo
             const ahora = performance.now()
             if (ahora - ultimoAng > 120) {
@@ -64,6 +67,9 @@ export default function RepCounter({ skillId, nivel, onClose }: { skillId: strin
               decir('¡Vamos!')
             } else if (ev?.tipo === 'rep') {
               setReps(ev.n)
+              const d = Math.max(1, Math.round(ev.ms / 100))
+              // en skills de una pierna puede cambiar el lado que lidera: se guarda por número de rep
+              setDs((x) => [...x.slice(0, ev.n - 1), d])
               pitido(ev.n === meta ? 1320 : 990, ev.n === meta ? 400 : 120)
               decir(ev.n === meta ? `${ev.n}. ¡Meta!` : String(ev.n))
             } else if (ev?.tipo === 'parcial') {
@@ -96,7 +102,7 @@ export default function RepCounter({ skillId, nivel, onClose }: { skillId: strin
     decir(`${reps} repeticiones`)
   }
   const guardar = () => {
-    if (reps > 0) registrar(skillId, nivel, reps)
+    if (reps > 0) registrar(skillId, nivel, reps, { repDs: ds.length === reps && reps >= 3 ? ds : undefined })
     onClose()
   }
 
@@ -151,6 +157,12 @@ export default function RepCounter({ skillId, nivel, onClose }: { skillId: strin
         )}
       </div>
 
+      {fin && ds.length >= 3 && (
+        <div className="px-4 pb-3">
+          <RitmoReps ds={ds} />
+        </div>
+      )}
+
       <div className="pb-safe flex flex-col gap-2 px-4 pb-4">
         {!fin ? (
           <>
@@ -174,6 +186,7 @@ export default function RepCounter({ skillId, nivel, onClose }: { skillId: strin
             <button
               onClick={() => {
                 setReps(0)
+                setDs([])
                 setParciales(0)
                 setListo(false)
                 setEstado('Cargando detector de pose…')

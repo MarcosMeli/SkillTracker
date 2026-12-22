@@ -3,6 +3,8 @@ import type { Nav } from '../App'
 import { IconCheck, IconChevron } from '../components/Icons'
 import { Bar } from '../components/Ring'
 import { Header, Screen, Segmented } from '../components/ui'
+import { BotonGuiaAgarres } from '../components/Tecnica'
+import { useModulos } from '../components/Modulos'
 import Arbol from '../components/Arbol'
 import { catalogo, esMovilidad, GRUPOS, gruposDeSkill, movilidad } from '../lib/catalogo'
 import { avanceSkill, listoParaAvanzar } from '../lib/progreso'
@@ -11,28 +13,30 @@ import type { GrupoId } from '../lib/types'
 
 export default function Skills({ nav }: { nav: Nav }) {
   const estado = useEstado()
+  const on = useModulos()
   const [filtro, setFiltro] = useState<GrupoId | 'todas' | 'movilidad'>('todas')
-  const [vista, setVista] = useState<'lista' | 'arbol'>('lista')
+  const [vistaElegida, setVista] = useState<'lista' | 'arbol'>('lista')
+  const vista = on('arbol') ? vistaElegida : 'lista'
   const lista = filtro === 'movilidad' ? movilidad : catalogo.skills.filter((s) => filtro === 'todas' || s.primarios.some((m) => catalogo.musculos[filtro].includes(m)))
   const desbloqueadas = catalogo.skills.filter((s) => avanceSkill(s, estado) >= 1).length
 
   return (
     <Screen>
       <Header titulo="Skills" derecha={<span className="text-sm text-muted">{desbloqueadas}/{catalogo.skills.length} completas</span>} />
-      <Segmented
+      {on('arbol') && <Segmented
         opciones={[
           { id: 'lista', label: 'Lista' },
           { id: 'arbol', label: 'Árbol' },
         ]}
         valor={vista}
         onChange={setVista}
-      />
+      />}
       {vista === 'arbol' ? (
         <Arbol estado={estado} nav={nav} />
       ) : (
       <>
       <div className="screen-span no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:flex-wrap lg:px-0">
-        {[{ id: 'todas' as const, nombre: 'Todas' }, ...GRUPOS, { id: 'movilidad' as const, nombre: 'Movilidad' }].map((g) => (
+        {[{ id: 'todas' as const, nombre: 'Todas' }, ...GRUPOS, ...(on('movilidad') ? [{ id: 'movilidad' as const, nombre: 'Movilidad' }] : [])].map((g) => (
           <button
             key={g.id}
             onClick={() => setFiltro(g.id)}
@@ -72,6 +76,7 @@ export default function Skills({ nav }: { nav: Nav }) {
           )
         })}
       </div>
+      {on('agarres') && <BotonGuiaAgarres />}
       </>
       )}
     </Screen>

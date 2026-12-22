@@ -48,6 +48,23 @@ export interface Registro {
   modo?: ModoIntervalo
   /** total de reps (o segundos) de toda la sesión de intervalos */
   total?: number
+  /** banda elástica usada (1 fina … 5 muy fuerte); sin campo = sin banda */
+  banda?: number
+  /** duración de cada rep medida con la cámara, en décimas de segundo */
+  repDs?: number[]
+}
+
+/** Racha congelada por viaje, enfermedad…: esos días no rompen la racha. */
+export interface Congelacion {
+  id: string
+  /** YYYY-MM-DD, ambos incluidos */
+  desde: string
+  hasta: string
+  motivo: 'viaje' | 'enfermedad' | 'otro'
+  /** true si se canceló */
+  cancelada?: boolean
+  /** última edición, para fusionar */
+  fecha: string
 }
 
 export type ModoIntervalo = 'emom' | 'amrap' | 'tabata' | 'escalera'
@@ -169,8 +186,25 @@ export interface Estado {
   /** sesiones de tendones por día: ids de tendón trabajados */
   tendonesLog?: Record<string, { ids: string[]; fecha: string }>
   flows?: Flow[]
+  congelados?: Congelacion[]
+  /** qué funciones se ven (ver lib/modulos.ts); sin campo = todas */
+  modulos?: ConfigModulos
   /** fecha en que se hizo (o se saltó) el test inicial */
   onboarding?: string
+}
+
+export type NivelApp = 'nuevo' | 'regular' | 'avanzado'
+
+export interface ConfigModulos {
+  nivel: NivelApp
+  /** módulos encendidos o apagados aparte de lo que trae el nivel */
+  cambios?: Record<string, boolean>
+  /** nivel que se propuso y se descartó */
+  descartado?: NivelApp
+  /** true si lo puso la app al empezar, sin que nadie lo eligiera */
+  auto?: boolean
+  /** última edición, para fusionar */
+  fecha: string
 }
 
 export interface ConfigGtg {

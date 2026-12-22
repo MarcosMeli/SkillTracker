@@ -4,7 +4,9 @@ import { IconChevron } from '../components/Icons'
 import { TEMAS, getTema } from '../lib/tema'
 import { csv, descargar as descargarArchivo, NOMBRE_ATAJO, sesiones, tcx, urlAtajo } from '../lib/salud'
 import { Card, Header, Screen, SectionTitle } from '../components/ui'
-import { exportar, guardarCuerpo, guardarEstilo, guardarRecordatorio, guardarTema, importar, pesoActual, registrarPeso, reiniciar, useEstado } from '../lib/store'
+import AjustesModulos, { useModulos } from '../components/Modulos'
+import CopiaSeguridad from '../components/Copia'
+import { guardarCuerpo, guardarEstilo, guardarRecordatorio, guardarTema, pesoActual, registrarPeso, reiniciar, useEstado } from '../lib/store'
 import { COMPOSICIONES, fuerzaRelativa, imc, masaMagra } from '../lib/fuerza'
 import { icsRecordatorio } from '../lib/ics'
 import { cargaNivel, formatoKg, tonelajeSemanal } from '../lib/carga'
@@ -16,6 +18,7 @@ import { useDesktop } from '../lib/desktop'
 import { cerrarSesion, enviarMagicLink, useSync } from '../lib/sync'
 
 const PARTES = [
+  { id: 'funciones', nombre: 'Funciones', desc: 'Nuevo, Regular o Avanzado' },
   { id: 'cuenta', nombre: 'Cuenta y amigos', desc: 'Sincronización, retos' },
   { id: 'cuerpo', nombre: 'Cuerpo y fuerza', desc: 'Altura, peso, kg que mueves' },
   { id: 'lesiones', nombre: 'Lesiones', desc: 'Molestias y adaptaciones' },
@@ -28,7 +31,7 @@ const PARTES = [
 type Parte = (typeof PARTES)[number]['id']
 
 // recuerda la parte abierta al volver de otra pantalla
-let parteGuardada: Parte = 'cuenta'
+let parteGuardada: Parte = 'funciones'
 
 /** Parte elegida en el submenú de escritorio; null en el móvil, donde se ven todas seguidas. */
 const Activa = createContext<Parte | null>(null)
@@ -46,10 +49,10 @@ function Seccion({ de, titulo, children }: { de: Parte; titulo?: string; childre
   )
 }
 
-function Submenu({ parte, onChange }: { parte: Parte; onChange: (p: Parte) => void }) {
+function Submenu({ parte, ocultas, onChange }: { ocultas: Parte[]; parte: Parte; onChange: (p: Parte) => void }) {
   return (
     <nav aria-label="Partes del perfil" className="sticky top-5 flex flex-col gap-1">
-      {PARTES.map((p) => (
+      {PARTES.filter((p) => !ocultas.includes(p.id)).map((p) => (
         <button
           key={p.id}
           onClick={() => onChange(p.id)}
@@ -66,6 +69,7 @@ function Submenu({ parte, onChange }: { parte: Parte; onChange: (p: Parte) => vo
 
 export default function Perfil({ nav }: { nav: Nav }) {
   const sync = useSync()
+  const on = useModulos()
   const desktop = useDesktop()
   const [parte, setParteState] = useState<Parte>(parteGuardada)
   const setParte = (p: Parte) => {
@@ -129,25 +133,6 @@ export default function Perfil({ nav }: { nav: Nav }) {
     setMsg('Abre el archivo descargado para añadir el recordatorio a tu calendario.')
   }
 
-  const descargar = () => {
-    const blob = new Blob([exportar()], { type: 'application/json' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `skilltracker-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(a.href)
-  }
-
-  const subir = (f: File | undefined) => {
-    if (!f) return
-    f.text()
-      .then((t) => {
-        importar(t)
-        setMsg('Datos importados.')
-      })
-      .catch(() => setMsg('No se pudo importar el archivo.'))
-  }
-
   const estadoSync: Record<string, string> = {
     off: 'Solo en este dispositivo',
     'sin-sesion': 'Sin sesión',
@@ -162,8 +147,12 @@ export default function Perfil({ nav }: { nav: Nav }) {
       <Header titulo="Perfil" />
       <ParteActiva value={desktop ? parte : null}>
       <div className="screen-span contents lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:items-start lg:gap-8">
-      {desktop && <Submenu parte={parte} onChange={setParte} />}
+      {desktop && <Submenu parte={parte} ocultas={on('salud') ? [] : ['salud']} onChange={setParte} />}
       <div className="contents lg:grid lg:items-start lg:gap-x-6 lg:gap-y-8 xl:grid-cols-2">
+      <Seccion de="funciones" titulo="Funciones">
+      <AjustesModulos />
+      </Seccion>
+
       <Seccion de="cuenta" titulo="Sincronización">
       <Card className="flex flex-col gap-3 p-3.5">
         <div className="flex items-center justify-between text-sm">
@@ -232,6 +221,7 @@ export default function Perfil({ nav }: { nav: Nav }) {
       </Card>
       </Seccion>
 
+      {on('amigos') && (
       <Seccion de="cuenta">
       <button onClick={nav.amigos} className="flex items-center gap-3 rounded-2xl bg-card px-3.5 py-3 text-left">
         <span className="flex flex-1 flex-col">
@@ -241,6 +231,7 @@ export default function Perfil({ nav }: { nav: Nav }) {
         <IconChevron className="text-muted" />
       </button>
       </Seccion>
+      )}
 
       <Seccion de="lesiones" titulo="Lesiones">
       <Lesiones onAbrirSkill={nav.abrirSkill} />
@@ -308,6 +299,7 @@ export default function Perfil({ nav }: { nav: Nav }) {
       </Card>
       </Seccion>
 
+      {on('kg') && (
       <Seccion de="cuerpo" titulo="Cuántos kg mueves">
       <Card className="flex flex-col gap-2 p-3.5">
         {kgActual ? (
@@ -349,8 +341,9 @@ export default function Perfil({ nav }: { nav: Nav }) {
         )}
       </Card>
       </Seccion>
+      )}
 
-      <Seccion de="cuerpo" titulo="Peso corporal y fuerza relativa">
+      <Seccion de="cuerpo" titulo={on('kg') ? 'Peso corporal y fuerza relativa' : 'Peso corporal'}>
       <Card className="flex flex-col gap-3 p-3.5">
         <form
           className="flex items-center gap-2"
@@ -379,7 +372,7 @@ export default function Perfil({ nav }: { nav: Nav }) {
             {pesos.length} registros · {pesos[0].kg} kg → {pesos[pesos.length - 1].kg} kg ({(pesos[pesos.length - 1].kg - pesos[0].kg > 0 ? '+' : '') + (pesos[pesos.length - 1].kg - pesos[0].kg).toFixed(1)} kg)
           </span>
         )}
-        {fr.length > 0 ? (
+        {on('kg') && (fr.length > 0 ? (
           <div className="flex flex-col">
             {fr.map((f) => (
               <div key={f.skillId} className="flex items-center justify-between border-t border-card-2 py-2 text-sm">
@@ -393,8 +386,8 @@ export default function Perfil({ nav }: { nav: Nav }) {
           </div>
         ) : (
           <span className="text-xs text-muted">Guarda tu peso y registra dominadas o fondos (con o sin lastre) para ver tu fuerza relativa.</span>
-        )}
-        <span className="text-[11px] text-muted">Fuerza relativa = 1RM estimado (peso + lastre, fórmula de Epley) / tu peso.</span>
+        ))}
+        {on('kg') && <span className="text-[11px] text-muted">Fuerza relativa = 1RM estimado (peso + lastre, fórmula de Epley) / tu peso.</span>}
       </Card>
       </Seccion>
 
@@ -473,6 +466,7 @@ export default function Perfil({ nav }: { nav: Nav }) {
       </Card>
       </Seccion>
 
+      {on('salud') && (
       <Seccion de="salud" titulo="Salud y otras apps">
       <Card className="flex flex-col gap-3 p-3.5">
         {ses[0] ? (
@@ -525,6 +519,7 @@ export default function Perfil({ nav }: { nav: Nav }) {
         )}
       </Card>
       </Seccion>
+      )}
 
       <Seccion de="avisos" titulo="Notificaciones (prueba)">
       <Card className="flex flex-col gap-2.5 p-3.5">
@@ -582,15 +577,9 @@ export default function Perfil({ nav }: { nav: Nav }) {
       </Card>
       </Seccion>
 
-      <Seccion de="datos" titulo="Datos">
+      <Seccion de="datos" titulo="Copia de seguridad y datos">
       <Card className="flex flex-col">
-        <button onClick={descargar} className="border-b border-card-2 px-3.5 py-3 text-left text-sm">
-          Exportar copia (JSON)
-        </button>
-        <label className="cursor-pointer border-b border-card-2 px-3.5 py-3 text-sm">
-          Importar copia
-          <input type="file" accept="application/json" className="hidden" onChange={(e) => subir(e.target.files?.[0])} />
-        </label>
+        <CopiaSeguridad />
         <button onClick={nav.onboarding} className="border-b border-card-2 px-3.5 py-3 text-left text-sm">
           Repetir el test inicial
         </button>
