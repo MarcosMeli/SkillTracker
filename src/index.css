@@ -50,6 +50,9 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
   .screen { display: block; column-count: 2; column-gap: 20px; }
   .screen > * { margin-bottom: 14px; break-inside: avoid; }
   .screen > .screen-span { column-span: all; }
+  .screen > .screen-titulo { break-after: avoid; }
+  /* en flex los botones se estiran solos; en columnas no */
+  .screen > button:not(.self-start) { width: 100%; }
   .screen > .screen-span:first-child { margin-top: 0; }
 }
 @media (min-width: 1536px) {
