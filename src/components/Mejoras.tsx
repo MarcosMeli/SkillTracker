@@ -8,10 +8,63 @@ import { ofertaBajada, skillsCercanas, type OfertaBajada } from '../lib/entreno'
 import { queFalta } from '../lib/faltan'
 import { fuerzaConPeso } from '../lib/fuerza'
 import { calcularReto, estadoReto, lunesDe } from '../lib/reto'
+import { HORA_BALANCE, HORA_INICIO, icsAvisosReto, proximoAviso, textoAviso } from '../lib/avisosReto'
+import { pedirPermiso, permisoNotificaciones, type PermisoNoti } from '../lib/notificaciones'
 import { guardarReto, pesoActual, registrar } from '../lib/store'
 import { decir, pitido } from '../lib/voz'
 import type { Bloque } from '../lib/rutina'
 import type { Estado } from '../lib/types'
+
+/** Avisos del reto: notificación local el lunes y el domingo (con la app abierta o en segundo plano). */
+export function useAvisosReto(estado: Estado, activo: boolean) {
+  const [tick, setTick] = useState(0)
+  const ref = useRef(estado)
+  ref.current = estado
+  useEffect(() => {
+    if (!activo || permisoNotificaciones() !== 'granted') return
+    const a = proximoAviso()
+    const clave = `skilltracker:aviso-reto:${a.cuando.toISOString()}`
+    const t = setTimeout(async () => {
+      if (localStorage.getItem(clave)) return setTick((x) => x + 1)
+      localStorage.setItem(clave, '1')
+      const { titulo, texto } = textoAviso(ref.current, a)
+      const reg = await navigator.serviceWorker.ready
+      reg.showNotification(titulo, { body: texto, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'reto-' + a.tipo, data: { url: reg.scope } })
+      setTick((x) => x + 1)
+    }, Math.min(a.cuando.getTime() - Date.now() + 500, 2 ** 31 - 1))
+    return () => clearTimeout(t)
+  }, [activo, tick])
+}
+
+function AvisosReto() {
+  const [permiso, setPermiso] = useState<PermisoNoti>(() => permisoNotificaciones())
+  const descargar = () => {
+    const url = new URL('./', document.baseURI).href
+    const blob = new Blob([icsAvisosReto(url)], { type: 'text/calendar' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = 'reto-semanal.ics'
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
+  const dia = `lunes ${HORA_INICIO}:00 y domingo ${HORA_BALANCE}:00`
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-card-2 pt-2">
+      {permiso === 'granted' ? (
+        <span className="text-xs text-muted">Avisos activados: {dia}.</span>
+      ) : permiso === 'default' ? (
+        <button onClick={async () => setPermiso(await pedirPermiso())} className="self-start text-xs font-semibold text-accent">
+          Activar avisos ({dia})
+        </button>
+      ) : (
+        <span className="text-xs text-muted">{permiso === 'denied' ? 'Notificaciones bloqueadas en el navegador.' : 'Este navegador no admite notificaciones (en iPhone, instala la app en el inicio).'}</span>
+      )}
+      <button onClick={descargar} className="self-start text-xs text-muted underline">
+        Avisos en el calendario (suenan aunque la app esté cerrada)
+      </button>
+    </div>
+  )
+}
 
 /** Reto de la semana: total de reps en tu ejercicio más atrasado, repartido como quieras. */
 export function TarjetaReto({ estado, onRegistrar }: { estado: Estado; onRegistrar: (skillId: string, nivel: number) => void }) {
@@ -54,10 +107,10 @@ export function TarjetaReto({ estado, onRegistrar }: { estado: Estado; onRegistr
           </button>
         </>
       )}
+      <AvisosReto />
     </div>
   )
 }
-
 
 /** Terminar una serie floja con el paso anterior. */
 export function BajarSheet({ bloque, hecho, oferta, onClose }: { bloque: Bloque; hecho: number; oferta: OfertaBajada; onClose: () => void }) {

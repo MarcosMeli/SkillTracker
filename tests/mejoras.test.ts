@@ -151,3 +151,21 @@ test('fuerza relativa: con menos peso corporal sube', () => {
   assert.equal(fuerzaConPeso(e, 80)[0].repsNuevas, fuerzaConPeso(e, 80)[0].reps)
   assert.deepEqual(fuerzaConPeso(estado([]), 70), [])
 })
+
+test('avisos del reto: lunes 10:00 y domingo 20:00, con el balance de la semana', async () => {
+  const { proximoAviso, textoAviso, icsAvisosReto } = await import('../src/lib/avisosReto.ts')
+  const a = proximoAviso(HOY) // miércoles 17 → domingo 21
+  assert.equal(a.tipo, 'balance')
+  assert.equal(a.cuando.getDay(), 0)
+  assert.equal(a.cuando.getHours(), 20)
+  const lun = proximoAviso(new Date(2026, 5, 21, 20, 30))
+  assert.equal(lun.tipo, 'inicio')
+  assert.equal(lun.cuando.getDay(), 1)
+  assert.equal(lun.cuando.getHours(), 10)
+  assert.equal(proximoAviso(new Date(2026, 5, 21, 19, 59)).tipo, 'balance')
+  const e = estado([reg('flexiones', 1, 40, 1)], { retos: { '2026-06-15': { skillId: 'flexiones', nivel: 1, meta: 100, fecha: hace(2) } } })
+  assert.match(textoAviso(e, a).texto, /40\/100/)
+  assert.match(textoAviso(estado([reg('flexiones', 1, 6, 9)]), lun).texto, /reps de flexiones/)
+  const ics = icsAvisosReto('https://x/', HOY)
+  assert.ok(ics.includes('BYDAY=MO') && ics.includes('BYDAY=SU') && ics.includes('T100000') && ics.includes('T200000'))
+})
