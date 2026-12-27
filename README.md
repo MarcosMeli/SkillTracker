@@ -62,6 +62,13 @@ PWA para trackear las skills de calistenia que vas desbloqueando, sus progresion
 - **Funciones por nivel** (Perfil › Funciones): Nuevo (lo esencial), Regular o Avanzado (todo), y cada módulo se enciende o apaga por separado. Se elige en el test inicial, la app propone subir a los 8 y a los 30 días de entreno, y apagar algo solo lo oculta. La lista está en `src/lib/modulos.ts`.
 - **Nombres calistenia o CrossFit** (Perfil): flexiones, dominadas, fondos… o push-ups, pull-ups, dips.
 - **Prueba de notificaciones** (temporal, en Perfil): pide permiso si hace falta y manda una notificación local al minuto.
+- **Reto semanal** (Entrenar › Hoy): una meta de reps para la semana (lunes a domingo) en tu ejercicio más atrasado respecto a los estándares; la repartes como quieras, con progreso y reps por día, y cuenta la racha de semanas cumplidas. Se fija al empezar la semana.
+- **Series a medida**: si una serie se queda por debajo del 60 % de la meta, te ofrece terminarla con el paso anterior; en holds propone los segundos por serie (≈70 % de tu máximo); y si la meta de reps está lejos de tu mejor serie, un **cluster** la parte en mini series con pausas de 15-20 s (suma volumen, no sube la marca).
+- **Orden óptimo**: la rutina pone primero lo que más técnica pide (handstand, planche, levers…) y al final lo que más cansa (dead hang, gemelos).
+- **Skills más cercanas** (Progreso): las tres que tienes más a mano, con lo que falta y lo que más te frena.
+- **Salidas seguras** y **señales clave**: en cada skill, cómo abandonarla sin lastimarte y una frase corta que la voz dice antes de la serie y al acabar el descanso.
+- **Silueta en la cámara**: durante el hold, una línea ideal colocada sobre tu hombro y a tu escala, junto a tu línea real.
+- **Simulador de peso** (Perfil › Kg): cómo cambian tu fuerza relativa y tus reps si subes o bajas de peso.
 - **Perfil**: sincronización opcional con Supabase (enlace mágico por email), copia de seguridad en un archivo (al importar puedes juntarla con tus datos o reemplazarlos), volver al perfil inicial.
 
 Funciona offline (service worker) y se puede instalar en la pantalla de inicio.

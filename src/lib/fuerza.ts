@@ -28,7 +28,7 @@ export function fuerzaRelativa(e: Estado): FuerzaRelativa[] {
   if (!peso) return []
   const out: FuerzaRelativa[] = []
   for (const [id, min] of Object.entries(NIVEL_COMPLETO)) {
-    const regs = e.historial.filter((r) => r.skillId === id && r.nivel >= min && r.valor > 0 && r.valor <= 30)
+    const regs = e.historial.filter((r) => r.skillId === id && r.nivel >= min && r.valor > 0 && r.valor <= 30 && !r.cluster)
     if (!regs.length) continue
     let best = regs[0]
     let rm = 0
@@ -49,6 +49,34 @@ export function fuerzaRelativa(e: Estado): FuerzaRelativa[] {
     })
   }
   return out.sort((a, b) => b.relativa - a.relativa)
+}
+
+export interface FuerzaConPeso {
+  skillId: string
+  nombre: string
+  relativa: number
+  relativaNueva: number
+  /** reps sin lastre que saldrían con el peso nuevo (Epley), con la misma fuerza absoluta */
+  reps: number
+  repsNuevas: number
+}
+
+/**
+ * Qué pasa con tu fuerza si cambias de peso, suponiendo que la fuerza absoluta (el 1RM) no cambia:
+ * con menos peso la misma fuerza da más fuerza relativa y más reps. Estimación orientativa.
+ */
+export function fuerzaConPeso(e: Estado, kgNuevo: number): FuerzaConPeso[] {
+  const peso = pesoActual(e)
+  if (!peso || kgNuevo <= 0) return []
+  const reps = (rm: number, kg: number) => Math.max(0, Math.round(30 * (rm / kg - 1)))
+  return fuerzaRelativa(e).map((f) => ({
+    skillId: f.skillId,
+    nombre: f.nombre,
+    relativa: f.relativa,
+    relativaNueva: Math.round((f.rm / kgNuevo) * 100) / 100,
+    reps: reps(f.rm, peso),
+    repsNuevas: reps(f.rm, kgNuevo),
+  }))
 }
 
 /** Tipos de cuerpo (nombres en broma) con un % de grasa orientativo para estimar la masa magra. */

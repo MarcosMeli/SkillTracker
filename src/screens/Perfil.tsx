@@ -7,6 +7,7 @@ import { Card, Header, Screen, SectionTitle } from '../components/ui'
 import AjustesModulos, { useModulos } from '../components/Modulos'
 import CopiaSeguridad from '../components/Copia'
 import { guardarCuerpo, guardarEstilo, guardarRecordatorio, guardarTema, pesoActual, registrarPeso, reiniciar, useEstado } from '../lib/store'
+import { SimuladorPeso } from '../components/Mejoras'
 import { COMPOSICIONES, fuerzaRelativa, imc, masaMagra } from '../lib/fuerza'
 import { icsRecordatorio } from '../lib/ics'
 import { cargaNivel, formatoKg, tonelajeSemanal } from '../lib/carga'
@@ -387,6 +388,7 @@ export default function Perfil({ nav }: { nav: Nav }) {
         ) : (
           <span className="text-xs text-muted">Guarda tu peso y registra dominadas o fondos (con o sin lastre) para ver tu fuerza relativa.</span>
         ))}
+        {on('kg') && fr.length > 0 && <SimuladorPeso estado={estado} />}
         {on('kg') && <span className="text-[11px] text-muted">Fuerza relativa = 1RM estimado (peso + lastre, fórmula de Epley) / tu peso.</span>}
       </Card>
       </Seccion>

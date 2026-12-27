@@ -3,6 +3,7 @@ import type { Nav } from '../App'
 import Body from '../components/Body'
 import { IconChevron, IconTrash } from '../components/Icons'
 import Ring, { Bar } from '../components/Ring'
+import { TarjetaCercanas } from '../components/Mejoras'
 import { Card, Header, SectionTitle, Screen, Segmented, fechaCorta } from '../components/ui'
 import { catalogo, getSkill, GRUPOS, grupoDe, metricaNivel, MUSCULO_NOMBRE, unidad, movilidad } from '../lib/catalogo'
 import { avanceSkill, listoParaAvanzar, porcentajeMovilidad, porcentajePorGrupo, porcentajePorMusculo, porcentajeTotal, siguienteObjetivo } from '../lib/progreso'
@@ -254,6 +255,8 @@ function Cuerpo({ nav, enTablero = false }: { nav: Nav; enTablero?: boolean }) {
 
       {on('logros') && <TarjetaRango estado={estado} />}
       {on('balance') && <TarjetaBalance estado={estado} onAbrir={nav.abrirSkill} />}
+
+      {on('cercanas') && <TarjetaCercanas estado={estado} onAbrir={nav.abrirSkill} />}
 
       {obj && (
         <div className="flex items-center gap-3 rounded-2xl bg-goal px-3.5 py-3">

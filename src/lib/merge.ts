@@ -120,6 +120,7 @@ export function fusionar(local: Estado, remoto: Estado): ResultadoFusion {
   const congelados = [...congMap.values()]
   const tendones = porFecha(local.tendones, remoto.tendones)
   const tendonesLog = porFecha(local.tendonesLog, remoto.tendonesLog)
+  const retos = porFecha(local.retos, remoto.retos)
 
   const masReciente = remoto.actualizado > local.actualizado ? remoto : local
   return {
@@ -144,6 +145,7 @@ export function fusionar(local: Estado, remoto: Estado): ResultadoFusion {
       congelados,
       modulos: fusionarModulos(local, remoto),
       tendonesLog,
+      retos,
       gtg: (local.gtg?.fecha ?? '') >= (remoto.gtg?.fecha ?? '') ? local.gtg : remoto.gtg,
       estilo: masReciente.estilo ?? local.estilo ?? remoto.estilo,
       actualizado: max(local.actualizado, remoto.actualizado)!,

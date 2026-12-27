@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { catalogo, getSkill, progresionesOriginales } from './catalogo'
-import type { Congelacion, ConfigGtg, ConfigModulos, Cuerpo, Deload, Estado, Flow, Lesion, ModoIntervalo, NotaSesion, Recordatorio, Registro } from './types'
+import type { Congelacion, ConfigGtg, ConfigModulos, Cuerpo, Deload, Estado, Flow, Lesion, ModoIntervalo, NotaSesion, Recordatorio, Registro, RetoSemanal } from './types'
 
 const KEY = 'skilltracker:v1'
 const listeners = new Set<() => void>()
@@ -130,10 +130,10 @@ export function useEstado(): Estado {
 }
 
 /** Registra una marca: guarda en el historial y sube el nivel/valor si mejora. */
-export function registrar(skillId: string, nivel: number, valor: number, opts: { test?: boolean; lastre?: number; gtg?: boolean; calidad?: number; modo?: ModoIntervalo; total?: number; banda?: number; repDs?: number[] } = {}) {
+export function registrar(skillId: string, nivel: number, valor: number, opts: { test?: boolean; lastre?: number; gtg?: boolean; calidad?: number; modo?: ModoIntervalo; total?: number; banda?: number; repDs?: number[]; cluster?: boolean } = {}) {
   const fecha = ahora()
   const prev = estado.marcas[skillId]
-  const mejora = !prev || nivel > prev.nivel || (nivel === prev.nivel && valor >= prev.valor)
+  const mejora = !opts.cluster && (!prev || nivel > prev.nivel || (nivel === prev.nivel && valor >= prev.valor))
   const r: Registro = { id: uid(), skillId, nivel, valor, fecha }
   if (opts.test) r.test = true
   if (opts.lastre) r.lastre = opts.lastre
@@ -143,6 +143,7 @@ export function registrar(skillId: string, nivel: number, valor: number, opts: {
   if (opts.total) r.total = opts.total
   if (opts.banda) r.banda = opts.banda
   if (opts.repDs?.length) r.repDs = opts.repDs
+  if (opts.cluster) r.cluster = true
   setEstado({
     ...estado,
     marcas: mejora ? { ...estado.marcas, [skillId]: { nivel, valor, fecha } } : estado.marcas,
@@ -310,6 +311,12 @@ export function cancelarCongelacion(id: string) {
 export function guardarModulos(m: Omit<ConfigModulos, 'fecha' | 'auto'>) {
   const fecha = ahora()
   setEstado({ ...estado, modulos: { ...m, fecha }, actualizado: fecha })
+}
+
+/** Fija el reto de una semana (clave: lunes YYYY-MM-DD). */
+export function guardarReto(semana: string, r: Omit<RetoSemanal, 'fecha'>) {
+  const fecha = ahora()
+  setEstado({ ...estado, retos: { ...(estado.retos ?? {}), [semana]: { ...r, fecha } }, actualizado: fecha })
 }
 
 /** Reemplaza el estado por el de una copia de seguridad. */

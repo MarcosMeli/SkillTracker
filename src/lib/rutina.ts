@@ -5,6 +5,7 @@ import { grupoDe } from './catalogo'
 import type { Estado, Metrica, Skill } from './types'
 import { REQUISITOS } from './requisitos'
 import { ajustarDeload, deloadActivo } from './sesiones'
+import { ordenOptimo } from './entreno'
 import { adaptacion, lesionesActivas, NOMBRE_ZONA, nivelSeguro } from './lesiones'
 
 export interface Bloque {
@@ -73,7 +74,7 @@ export function rutinaDelDia(e: Estado, hoy = new Date()): Rutina {
   )
 
   const deload = deloadActivo(e, hoy)
-  const bloques = elegidas.map(({ s, motivo }) => crearBloque(e, s, motivo, deload))
+  const bloques = ordenOptimo(elegidas.map(({ s, motivo }) => crearBloque(e, s, motivo, deload)))
   const fuerza = fuerzaDe(bloques, deload)
   const activas = lesionesActivas(e)
   const lesion = activas.length ? { zonas: [...new Set(activas.map((l) => NOMBRE_ZONA[l.zona]))], quitadas, rehab: true } : undefined
