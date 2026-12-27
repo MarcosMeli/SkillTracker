@@ -169,3 +169,23 @@ test('avisos del reto: lunes 10:00 y domingo 20:00, con el balance de la semana'
   const ics = icsAvisosReto('https://x/', HOY)
   assert.ok(ics.includes('BYDAY=MO') && ics.includes('BYDAY=SU') && ics.includes('T100000') && ics.includes('T200000'))
 })
+
+test('push del servidor: solo avisa lunes 10:00 y domingo 20:00 en la hora local de cada uno', async () => {
+  const { avisoToca } = await import('../supabase/functions/enviar-avisos/horario.ts')
+  // domingo 21 jun 2026, 20:00 en Buenos Aires (UTC-3) = domingo 21 jun 2026, 23:00 UTC
+  assert.equal(avisoToca(new Date('2026-06-21T23:00:00Z'), 'America/Argentina/Buenos_Aires'), 'balance')
+  // lunes 22 jun 10:00 en Buenos Aires = 13:00 UTC
+  assert.equal(avisoToca(new Date('2026-06-22T13:00:00Z'), 'America/Argentina/Buenos_Aires'), 'inicio')
+  assert.equal(avisoToca(new Date('2026-06-22T13:00:00Z'), 'Europe/Madrid'), null, 'en Madrid ya son las 15:00')
+  assert.equal(avisoToca(new Date('2026-06-22T08:00:00Z'), 'Europe/Madrid'), 'inicio')
+  assert.equal(avisoToca(new Date('2026-06-23T13:00:00Z'), 'America/Argentina/Buenos_Aires'), null)
+  assert.equal(avisoToca(new Date('2026-06-22T13:00:00Z'), 'No/Existe'), null)
+})
+
+test('push: los textos listos incluyen el balance y el inicio', async () => {
+  const { avisosListos } = await import('../src/lib/avisosReto.ts')
+  const e = estado([reg('flexiones', 1, 40, 1)], { retos: { '2026-06-15': { skillId: 'flexiones', nivel: 1, meta: 100, fecha: hace(2) } } })
+  const t = avisosListos(e, HOY)
+  assert.match(t.balance.texto, /40\/100/)
+  assert.match(t.inicio.titulo, /Empieza el reto/)
+})
