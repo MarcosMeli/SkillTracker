@@ -10,7 +10,8 @@ import HoldTimer from './components/HoldTimer'
 import RepCounter from './components/RepCounter'
 import Onboarding from './screens/Onboarding'
 import FichaSkill from './components/FichaSkill'
-import { getEstado, necesitaOnboarding, useEstado } from './lib/store'
+import AvisoDemo from './components/AvisoDemo'
+import { esPrimeraVez, getEstado, necesitaOnboarding, useEstado } from './lib/store'
 import { useAvisosGtg } from './components/Gtg'
 import { useAvisosReto } from './components/Mejoras'
 import { aplicarEstilo, metricaNivel, getSkill } from './lib/catalogo'
@@ -76,6 +77,9 @@ export default function App() {
   const [onboarding, setOnboarding] = useState<'auto' | 'manual' | null>(() => (necesitaOnboarding(getEstado()) ? 'auto' : null))
   useTema()
 
+  // cartel de bienvenida con aviso de datos de prueba: solo la primera vez en el dispositivo
+  const [bienvenida, setBienvenida] = useState(() => esPrimeraVez && !!getEstado().demo)
+
   const mainRef = useRef<HTMLElement>(null)
   useEffect(() => {
     mainRef.current?.scrollTo(0, 0)
@@ -102,6 +106,30 @@ export default function App() {
 
   // si llega un perfil por sincronización mientras está abierto el test, se cierra solo
   const mostrarOnboarding = onboarding === 'manual' || (onboarding === 'auto' && necesitaOnboarding(estado))
+  if (bienvenida && estado.demo)
+    return (
+      <div className="pt-safe pb-safe mx-auto flex h-full max-w-[520px] flex-col justify-center gap-6 overflow-y-auto px-5 py-6">
+        <div className="flex flex-col gap-3">
+          <span className="text-xs font-bold tracking-[2px] text-accent-soft">SKILLTRACKER · CALISTENIA</span>
+          <h1 className="m-0 text-[32px] leading-[1.1] font-bold tracking-[-0.6px]">Bienvenido</h1>
+          <p className="m-0 text-[15px] leading-relaxed text-muted">Para que veas cómo funciona, la app arranca con un perfil de ejemplo. Puedes explorarlo, usar tu cuenta o empezar de cero.</p>
+        </div>
+        <AvisoDemo
+          grande
+          onEmpezar={() => {
+            setBienvenida(false)
+            setTab('perfil')
+          }}
+          onBorrado={() => {
+            setBienvenida(false)
+            setOnboarding('auto')
+          }}
+        />
+        <button onClick={() => setBienvenida(false)} className="h-10 text-sm text-muted">
+          Explorar los datos de ejemplo
+        </button>
+      </div>
+    )
   // quien abre una ficha compartida la ve antes que nada (también antes del test inicial)
   if (ficha?.recibida) return <FichaSkill skillId={ficha.skillId} recibida onClose={() => setFicha(null)} />
   if (mostrarOnboarding)
@@ -120,6 +148,7 @@ export default function App() {
   return (
     <div className="mx-auto flex h-full max-w-[520px] flex-col lg:max-w-none lg:flex-row-reverse">
       <main ref={mainRef} className="no-scrollbar flex-1 overflow-y-auto">
+        {estado.demo && !skillId && <div className="px-4 pt-3"><AvisoDemo onEmpezar={() => nav.irA('perfil')} /></div>}
         {skillId ? (
           <SkillDetalle key={skillId} id={skillId} nav={nav} onBack={() => setSkillId(null)} />
         ) : amigos ? (

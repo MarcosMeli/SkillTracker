@@ -28,6 +28,11 @@ export function estadoInicial(): Estado {
   return { version: 1, marcas, historial, actualizado: fecha }
 }
 
+/** Datos de ejemplo de la primera instalación, marcados como demo. */
+export function estadoDemo(): Estado {
+  return { ...estadoInicial(), demo: true }
+}
+
 /** true si este dispositivo no tenía datos guardados al abrir la app (primera vez). */
 const primeraVez = (() => {
   try {
@@ -44,7 +49,7 @@ export function estadoVacio(): Estado {
 
 /** Mostrar el test inicial: primera vez en el dispositivo y sin datos (tampoco llegados por sincronización). */
 export function necesitaOnboarding(e: Estado): boolean {
-  return primeraVez && !e.onboarding && e.historial.length === 0 && Object.keys(e.marcas).length === 0
+  return primeraVez && !e.demo && !e.onboarding && e.historial.length === 0 && Object.keys(e.marcas).length === 0
 }
 
 export interface ResultadoTest {
@@ -81,6 +86,20 @@ export function completarOnboarding(t: ResultadoTest) {
   })
 }
 
+/** true si el dispositivo se acaba de instalar (el cartel de bienvenida se muestra una vez). */
+export const esPrimeraVez = primeraVez
+
+/** Borra los datos de ejemplo y deja la app vacía (sin cuenta, sin marcas). */
+export function borrarDatosEjemplo() {
+  setEstado({ ...estadoVacio(), modulos: estado.modulos, tema: estado.tema })
+}
+
+/** Quita el cartel sin borrar nada (el usuario decide quedarse con los datos). */
+export function conservarDatosEjemplo() {
+  const { demo: _d, ...resto } = estado
+  setEstado({ ...resto, actualizado: ahora() })
+}
+
 /** Marca el test inicial como saltado (empiezas con todo bloqueado). */
 export function saltarOnboarding() {
   const fecha = ahora()
@@ -97,8 +116,8 @@ function cargar(): Estado {
   } catch {
     /* estado corrupto: se reinicia */
   }
-  // primera vez en este dispositivo: vacío, para hacer el test inicial
-  return estadoVacio()
+  // primera vez en este dispositivo: datos de ejemplo, avisados con un cartel
+  return estadoDemo()
 }
 
 let estado: Estado = cargar()
