@@ -16,6 +16,9 @@ import { REQUISITOS_MOVILIDAD } from '../data/movilidad'
 import { cargaNivel, type Carga } from '../lib/carga'
 import { pesoActual } from '../lib/store'
 import { AgarreSkill, ErroresComunes } from '../components/Tecnica'
+import { SalidasSeguras } from '../components/Mejoras'
+import { senalDe } from '../data/senales'
+import { decir } from '../lib/voz'
 import { BandasSkill } from '../components/Bandas'
 import { bandaPorId } from '../lib/bandas'
 import { resumenVelocidad } from '../lib/velocidad'
@@ -306,6 +309,16 @@ export default function SkillDetalle({ id, nav, onBack }: { id: string; nav: Nav
       </p>
 
       {on('errores') && <ErroresComunes skillId={s.id} />}
+      {on('salidas') && <SalidasSeguras skillId={s.id} />}
+      {on('senales') && senalDe(s.id) && (
+        <>
+          <SectionTitle>Señal clave</SectionTitle>
+          <button onClick={() => decir(senalDe(s.id)!)} className="flex w-full items-center gap-3 rounded-2xl bg-card px-3.5 py-3 text-left">
+            <span className="flex-1 text-[15px] font-semibold">“{senalDe(s.id)}”</span>
+            <span className="text-xs text-accent">Escuchar</span>
+          </button>
+        </>
+      )}
       {on('agarres') && <AgarreSkill skillId={s.id} />}
 
       <SectionTitle>Músculos</SectionTitle>

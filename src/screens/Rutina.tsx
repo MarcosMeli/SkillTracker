@@ -22,6 +22,11 @@ import TarjetaSorpresa from '../components/Sorpresa'
 import CongelarRacha from '../components/Congelar'
 import { AvisoBalance } from '../components/Balance'
 import Tendones from './Tendones'
+import { BajarSheet, ClusterSheet, ofertaBajada, TarjetaReto } from '../components/Mejoras'
+import { clusters, holdsAMedida } from '../lib/entreno'
+import { mejorEnNivel } from '../lib/progreso'
+import { senalDe } from '../data/senales'
+import { decir } from '../lib/voz'
 import { TarjetaGtg } from '../components/Gtg'
 import { TarjetaFlows } from '../components/Flows'
 import { TarjetaIntervalos } from '../components/Intervalos'
@@ -68,6 +73,8 @@ interface DescansoActivo {
   base: number
   esfuerzo: Esfuerzo
   extra: number
+  /** señal clave de la siguiente serie, para decirla al acabar el descanso */
+  senal?: string
 }
 
 function Hoy({ nav }: { nav: Nav }) {
@@ -92,6 +99,8 @@ function Hoy({ nav }: { nav: Nav }) {
   const [descanso, setDescanso] = useState<DescansoActivo | null>(null)
   const [tempo, setTempo] = useState<(Bloque & { valor: number }) | null>(null)
   const [nota, setNota] = useState(false)
+  const [bajada, setBajada] = useState<{ b: Bloque; hecho: number; oferta: NonNullable<ReturnType<typeof ofertaBajada>> } | null>(null)
+  const [cluster, setCluster] = useState<{ b: Bloque; partes: number[]; pausa: number } | null>(null)
   const [test, setTest] = useState(false)
   const [hold, setHold] = useState<(Bloque & { camara?: boolean }) | null>(null)
   const [cal, setCal] = useState<Record<string, boolean>>(() => JSON.parse(localStorage.getItem(KEY() + ':cal') ?? '{}'))
@@ -115,7 +124,10 @@ function Hoy({ nav }: { nav: Nav }) {
   const totalSeries = rutina.bloques.reduce((a, b) => a + b.series, 0)
   const seriesHechas = rutina.bloques.reduce((a, b) => a + Math.min(b.series, hechas[b.skill.id] ?? 0), 0)
 
-  const descansar = (b: Bloque, valor: number) => setDescanso({ inicio: Date.now(), base: b.descanso, esfuerzo: esfuerzoEstimado(valor, b.meta), extra: 0 })
+  const descansar = (b: Bloque, valor: number, sigSkill?: string) =>
+    setDescanso({ inicio: Date.now(), base: b.descanso, esfuerzo: esfuerzoEstimado(valor, b.meta), extra: 0, senal: on('senales') && sigSkill ? senalDe(sigSkill) : undefined })
+  /** skill de la próxima serie: la misma si quedan series, si no el siguiente bloque sin acabar */
+  const siguiente = (b: Bloque, n: number) => (n < b.series ? b : rutina.bloques.find((x) => x !== b && (hechas[x.skill.id] ?? 0) < x.series))?.skill.id
   const cambiar = (b: Bloque) => {
     const nuevo = reemplazarBloque(estado, rutina.bloques, b, rutina.deload)
     if (!nuevo) return
@@ -130,7 +142,20 @@ function Hoy({ nav }: { nav: Nav }) {
     registrar(b.skill.id, b.nivel, valor)
     const n = (hechas[b.skill.id] ?? 0) + 1
     setHechas({ ...hechas, [b.skill.id]: n })
-    if (n < b.series || seriesHechas + 1 < totalSeries) descansar(b, valor)
+    if (n < b.series || seriesHechas + 1 < totalSeries) descansar(b, valor, siguiente(b, n))
+    if (on('adaptar')) {
+      const oferta = ofertaBajada(b.skill, b.nivel, valor, b.meta)
+      if (oferta) setBajada({ b, hecho: valor, oferta })
+    }
+  }
+
+  /** serie hecha en mini series: suma volumen pero no sube la marca */
+  const serieCluster = (b: Bloque, total: number) => {
+    registrar(b.skill.id, b.nivel, total, { cluster: true })
+    const n = (hechas[b.skill.id] ?? 0) + 1
+    setHechas({ ...hechas, [b.skill.id]: n })
+    if (n < b.series || seriesHechas + 1 < totalSeries) descansar(b, total, siguiente(b, n))
+    setCluster(null)
   }
 
   return (
@@ -142,6 +167,7 @@ function Hoy({ nav }: { nav: Nav }) {
       </div>
       {(on('congelar') || estado.congelados?.some((c) => !c.cancelada && c.hasta >= diaDe(new Date()))) && <CongelarRacha />}
       <TarjetaSubirNivel />
+      {on('reto') && <TarjetaReto estado={estado} onRegistrar={nav.registrar} />}
 
       {rutina.lesion && (
         <div className="flex flex-col gap-1.5 rounded-2xl border border-red-400/40 bg-red-500/10 px-3.5 py-3">
@@ -251,7 +277,7 @@ function Hoy({ nav }: { nav: Nav }) {
       <SectionTitle>Rutina de hoy</SectionTitle>
       <p className="-mt-2 m-0 text-[13px] text-muted">Generada a partir de tus objetivos. Toca "Serie hecha" al terminar cada serie y arranca un descanso según el esfuerzo.</p>
       {rutina.bloques.map((b) => (
-        <BloqueCard key={`${b.skill.id}:${b.nivel}:${b.meta}`} b={b} hechas={hechas[b.skill.id] ?? 0} onSerie={(v) => serieHecha(b, v)} onAbrir={() => nav.abrirSkill(b.skill.id)} onHold={(camara) => setHold({ ...b, camara })} onTempo={(valor) => setTempo({ ...b, valor })} onCambiar={!on('cambiar') ? undefined : b.original || alternativas(estado, b.skill, rutina.bloques.map((x) => x.skill.id)).length ? () => cambiar(b) : undefined} />
+        <BloqueCard key={`${b.skill.id}:${b.nivel}:${b.meta}`} b={b} hechas={hechas[b.skill.id] ?? 0} onSerie={(v) => serieHecha(b, v)} onAbrir={() => nav.abrirSkill(b.skill.id)} onHold={(camara) => setHold({ ...b, camara })} onTempo={(valor) => setTempo({ ...b, valor })} onCluster={(partes, pausa) => setCluster({ b, partes, pausa })} onCambiar={!on('cambiar') ? undefined : b.original || alternativas(estado, b.skill, rutina.bloques.map((x) => x.skill.id)).length ? () => cambiar(b) : undefined} />
       ))}
 
       {on('fuerza') && rutina.fuerza.length > 0 && (
@@ -319,6 +345,7 @@ function Hoy({ nav }: { nav: Nav }) {
           onEsfuerzo={(esfuerzo) => setDescanso({ ...descanso, esfuerzo })}
           onFin={() => setDescanso(null)}
           onMas={() => setDescanso({ ...descanso, extra: descanso.extra + 30 })}
+          senal={descanso.senal}
         />
       )}
       {tempo && (
@@ -333,6 +360,8 @@ function Hoy({ nav }: { nav: Nav }) {
           }}
         />
       )}
+      {bajada && <BajarSheet bloque={bajada.b} hecho={bajada.hecho} oferta={bajada.oferta} onClose={() => setBajada(null)} />}
+      {cluster && <ClusterSheet bloque={cluster.b} partes={cluster.partes} pausa={cluster.pausa} onFin={(t) => serieCluster(cluster.b, t)} onClose={() => setCluster(null)} />}
       {nota && <NotaSheet onClose={() => setNota(false)} />}
       {test && <TestSheet onClose={() => setTest(false)} />}
       {hold && (
@@ -379,10 +408,15 @@ function Stat({ valor, label }: { valor: number | string; label: string }) {
   )
 }
 
-function BloqueCard({ b, hechas, onSerie, onAbrir, onHold, onTempo, onCambiar }: { b: Bloque; hechas: number; onSerie: (v: number) => void; onAbrir: () => void; onHold: (camara?: boolean) => void; onTempo: (reps: number) => void; onCambiar?: () => void }) {
-  const [valor, setValor] = useState(b.meta)
-  const completo = hechas >= b.series
+function BloqueCard({ b, hechas, onSerie, onAbrir, onHold, onTempo, onCluster, onCambiar }: { b: Bloque; hechas: number; onSerie: (v: number) => void; onAbrir: () => void; onHold: (camara?: boolean) => void; onTempo: (reps: number) => void; onCluster: (partes: number[], pausa: number) => void; onCambiar?: () => void }) {
   const on = useModulos()
+  const estado = useEstado()
+  const mejor = mejorEnNivel(b.skill.id, b.nivel, estado)
+  const medida = on('adaptar') && b.metrica === 'segundos' ? holdsAMedida(mejor, b.meta) : null
+  const cl = on('adaptar') && b.metrica === 'reps' ? clusters(mejor, b.meta) : null
+  const [valor, setValor] = useState(medida ? Math.min(b.meta, medida.porSerie) : b.meta)
+  const completo = hechas >= b.series
+  const senal = on('senales') ? senalDe(b.skill.id) : undefined
   const paso = b.metrica === 'segundos' ? 5 : 1
   return (
     <Card className={`flex flex-col gap-3 p-3.5 ${completo ? 'opacity-70' : ''}`}>
@@ -400,6 +434,12 @@ function BloqueCard({ b, hechas, onSerie, onAbrir, onHold, onTempo, onCambiar }:
         </button>
       )}
       </div>
+      {medida && medida.porSerie < b.meta && hechas < b.series && <span className="text-xs text-muted">{medida.texto}</span>}
+      {senal && (
+        <button onClick={() => decir(senal)} aria-label="Escuchar la señal clave" className="self-start text-left text-xs text-muted">
+          🔊 “{senal}”
+        </button>
+      )}
       <div className="flex items-center gap-2">
         {Array.from({ length: b.series }, (_, i) => (
           <span key={i} className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${i < hechas ? 'bg-accent text-accent-ink' : 'bg-card-2 text-muted'}`}>
@@ -438,6 +478,11 @@ function BloqueCard({ b, hechas, onSerie, onAbrir, onHold, onTempo, onCambiar }:
               Cámara
             </button>
           )}
+          {cl && (
+            <button onClick={() => onCluster(cl.partes, cl.pausa)} className="h-11 flex-1 rounded-xl bg-card-2 text-sm font-semibold">
+              Cluster
+            </button>
+          )}
           <button onClick={() => onSerie(valor)} className="h-11 flex-[2] rounded-xl bg-accent text-sm font-semibold text-accent-ink">
             Serie hecha ({hechas + 1}/{b.series})
           </button>
@@ -449,7 +494,7 @@ function BloqueCard({ b, hechas, onSerie, onAbrir, onHold, onTempo, onCambiar }:
   )
 }
 
-function Descanso({ inicio, total, esfuerzo, onEsfuerzo, onFin, onMas }: { inicio: number; total: number; esfuerzo: Esfuerzo; onEsfuerzo: (e: Esfuerzo) => void; onFin: () => void; onMas: () => void }) {
+function Descanso({ inicio, total, esfuerzo, onEsfuerzo, onFin, onMas, senal }: { senal?: string; inicio: number; total: number; esfuerzo: Esfuerzo; onEsfuerzo: (e: Esfuerzo) => void; onFin: () => void; onMas: () => void }) {
   const fin = inicio + total * 1000
   const [ahora, setAhora] = useState(Date.now())
   const avisado = useRef(false)
@@ -463,6 +508,7 @@ function Descanso({ inicio, total, esfuerzo, onEsfuerzo, onFin, onMas }: { inici
     if (restante === 0 && !avisado.current) {
       avisado.current = true
       navigator.vibrate?.([200, 100, 200])
+      if (senal) setTimeout(() => decir(senal), 500)
       try {
         const ctx = new AudioContext()
         const o = ctx.createOscillator()

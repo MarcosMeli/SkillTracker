@@ -114,7 +114,7 @@ export function mejorEnNivel(skillId: string, nivel: number, estado: Estado): nu
   let best = 0
   const m = estado.marcas[skillId]
   if (m && m.nivel === nivel) best = m.valor
-  for (const r of estado.historial) if (r.skillId === skillId && r.nivel === nivel && r.valor > best) best = r.valor
+  for (const r of estado.historial) if (r.skillId === skillId && r.nivel === nivel && !r.cluster && r.valor > best) best = r.valor
   return best
 }
 

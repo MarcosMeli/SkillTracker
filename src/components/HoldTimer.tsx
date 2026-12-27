@@ -3,7 +3,9 @@ import { useModulos } from './Modulos'
 import { IconX } from './Icons'
 import { getSkill } from '../lib/catalogo'
 import { guiaDe } from '../data/guias'
-import { cargarPose, evaluar, soportaPose, type Punto } from '../lib/pose'
+import { cargarPose, evaluar, lado, soportaPose, type Punto } from '../lib/pose'
+import { anclarSilueta, lineaSilueta, siluetaIdeal } from '../lib/silueta'
+import { senalDe } from '../data/senales'
 import { CalidadHold, consejoCalidad, etiquetaCalidad, soportaCalidad, type Calidad } from '../lib/calidad'
 import { registrar } from '../lib/store'
 import { decir, mantenerPantalla, pitido } from '../lib/voz'
@@ -31,6 +33,8 @@ export default function HoldTimer({ skillId, nivel, onClose, inicialCamara = fal
   const ultimoDicho = useRef(0)
   const soltar = useRef<() => void>(() => {})
   const videoRef = useRef<HTMLVideoElement>(null)
+  const idealRef = useRef<SVGPolylineElement>(null)
+  const cuerpoRef = useRef<SVGPolylineElement>(null)
   const faseRef = useRef(fase)
   faseRef.current = fase
   const puedeCamara = soportaPose(skillId)
@@ -74,7 +78,8 @@ export default function HoldTimer({ skillId, nivel, onClose, inicialCamara = fal
 
   const empezar = async () => {
     soltar.current = await mantenerPantalla()
-    decir('Prepárate')
+    const senal = on('senales') ? senalDe(skillId) : undefined
+    decir(senal ? `Prepárate. ${senal}` : 'Prepárate')
     setCuenta(3)
     setFase('cuenta')
   }
@@ -96,6 +101,18 @@ export default function HoldTimer({ skillId, nivel, onClose, inicialCamara = fal
     let raf = 0
     let vivo = true
     let fuera = 0
+    const dibujarSilueta = (pts: Punto[]) => {
+      const ideal = siluetaIdeal(skillId, nivel)
+      const puntos = (l: Punto[]) => l.map((q) => `${q.x * 640},${q.y * 480}`).join(' ')
+      if (!ideal || pts.length < 29 || lado(pts).visible < 0.5) {
+        idealRef.current?.setAttribute('points', '')
+        cuerpoRef.current?.setAttribute('points', '')
+        return
+      }
+      const l = lado(pts)
+      idealRef.current?.setAttribute('points', puntos(lineaSilueta(anclarSilueta(ideal, l))))
+      cuerpoRef.current?.setAttribute('points', puntos([l.muneca, l.hombro, l.cadera, l.rodilla, l.tobillo]))
+    }
     let ultimoAviso = ''
     let ultimoAvisoT = 0
     ;(async () => {
@@ -114,7 +131,9 @@ export default function HoldTimer({ skillId, nivel, onClose, inicialCamara = fal
           if (!vivo) return
           if (v.readyState >= 2) {
             const res = lm.detectForVideo(v, performance.now())
-            const r = evaluar(skillId, nivel, (res.landmarks[0] ?? []) as Punto[])
+            const pts = (res.landmarks[0] ?? []) as Punto[]
+            const r = evaluar(skillId, nivel, pts)
+            dibujarSilueta(pts)
             setEnPos(r.enPosicion)
             setAviso(r.aviso ?? null)
             const ahora = Date.now()
@@ -174,6 +193,10 @@ export default function HoldTimer({ skillId, nivel, onClose, inicialCamara = fal
       {camara && (
         <div className="relative mx-4 mt-3 overflow-hidden rounded-2xl bg-black">
           <video ref={videoRef} playsInline muted className="aspect-[4/3] w-full -scale-x-100 object-cover" />
+          <svg viewBox="0 0 640 480" preserveAspectRatio="xMidYMid slice" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+            <polyline ref={idealRef} fill="none" stroke="#ffffff" strokeOpacity="0.85" strokeWidth="6" strokeDasharray="14 12" strokeLinecap="round" strokeLinejoin="round" />
+            <polyline ref={cuerpoRef} fill="none" stroke="var(--color-accent, #a3e635)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
           <span className={`absolute top-2 left-2 rounded-full px-2.5 py-1 text-xs font-semibold ${enPos ? 'bg-accent text-accent-ink' : 'bg-black/60 text-fg'}`}>
             {camEstado ?? (enPos ? 'En posición' : 'Fuera de posición')}
           </span>
@@ -234,6 +257,7 @@ export default function HoldTimer({ skillId, nivel, onClose, inicialCamara = fal
                 <li>Apoya el móvil a 2-3 m, a la altura de la cadera, con la cámara frontal mirando hacia ti.</li>
                 <li>Ponte <b className="text-fg">de perfil</b> y comprueba que se te ve entero, de la cabeza a los pies.</li>
                 <li>Entra en la posición: el cronómetro arranca solo y para al salir. Avisa con un pitido si se te cae la cadera o doblas los codos.</li>
+                <li>La línea blanca discontinua es la postura ideal, colocada sobre tu hombro: haz que tu línea de color la siga.</li>
                 <li>El vídeo se analiza en el móvil y no se guarda ni se sube.</li>
               </ol>
             )}

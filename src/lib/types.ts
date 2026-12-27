@@ -52,6 +52,8 @@ export interface Registro {
   banda?: number
   /** duración de cada rep medida con la cámara, en décimas de segundo */
   repDs?: number[]
+  /** serie partida en mini series (clusters): suma al volumen pero no cuenta como marca */
+  cluster?: true
 }
 
 /** Racha congelada por viaje, enfermedad…: esos días no rompen la racha. */
@@ -191,6 +193,18 @@ export interface Estado {
   modulos?: ConfigModulos
   /** fecha en que se hizo (o se saltó) el test inicial */
   onboarding?: string
+  /** reto semanal por lunes (YYYY-MM-DD de la semana) */
+  retos?: Record<string, RetoSemanal>
+}
+
+/** Reto de la semana: total de reps en un ejercicio, repartido como quieras. Se fija al empezar la semana. */
+export interface RetoSemanal {
+  skillId: string
+  nivel: number
+  /** total de reps de la semana */
+  meta: number
+  /** última edición, para fusionar */
+  fecha: string
 }
 
 export type NivelApp = 'nuevo' | 'regular' | 'avanzado'

@@ -4,6 +4,7 @@ import type { Estado, NivelApp } from './types'
 export type ModuloId =
   | 'calentamiento' | 'errores' | 'cambiar' | 'congelar' | 'logros'
   | 'movilidad' | 'fuerza' | 'bandas' | 'agarres' | 'arbol' | 'faltan' | 'test' | 'notas' | 'sorpresa' | 'oxido' | 'balance' | 'tiempo' | 'amigos'
+  | 'reto' | 'cercanas' | 'adaptar' | 'salidas' | 'senales'
   | 'tempo' | 'camara' | 'intervalos' | 'flows' | 'gtg' | 'tendones' | 'kg' | 'salud'
 
 export const NIVELES: { id: NivelApp; nombre: string; desc: string }[] = [
@@ -31,22 +32,27 @@ export const MODULOS: Modulo[] = [
   { id: 'test', nombre: 'Tests de nivel', desc: 'Test periódico y tu nivel de principiante a élite', grupo: 'Entrenar', desde: 'regular' },
   { id: 'sorpresa', nombre: 'Skill sorpresa', desc: 'Un reto al azar de tu nivel', grupo: 'Entrenar', desde: 'regular' },
   { id: 'oxido', nombre: 'Skills oxidadas', desc: 'Aviso de lo que llevas semanas sin practicar', grupo: 'Entrenar', desde: 'regular' },
+  { id: 'reto', nombre: 'Reto semanal', desc: 'Una meta de reps en una semana, en tu ejercicio más atrasado', grupo: 'Entrenar', desde: 'regular' },
+  { id: 'adaptar', nombre: 'Series a medida', desc: 'Bajar de paso a mitad de serie, holds según tu máximo y clusters', grupo: 'Entrenar', desde: 'regular' },
   { id: 'tempo', nombre: 'Tempo y pausas', desc: 'Series 3-1-3 con pitidos', grupo: 'Entrenar', desde: 'avanzado' },
   { id: 'intervalos', nombre: 'Intervalos', desc: 'EMOM, AMRAP, Tabata y escalera', grupo: 'Entrenar', desde: 'avanzado' },
   { id: 'flows', nombre: 'Flows', desc: 'Encadenar skills con voz', grupo: 'Entrenar', desde: 'avanzado' },
   { id: 'gtg', nombre: 'Modo minimalista', desc: 'Series fáciles repartidas en el día, con avisos', grupo: 'Entrenar', desde: 'avanzado' },
   { id: 'tendones', nombre: 'Tendones', desc: 'Progresiones para codos, muñecas, rodillas…', grupo: 'Entrenar', desde: 'avanzado' },
   { id: 'errores', nombre: 'Errores comunes', desc: 'Fallos típicos de cada skill y cómo corregirlos', grupo: 'Skills y técnica', desde: 'nuevo' },
+  { id: 'salidas', nombre: 'Salidas seguras', desc: 'Cómo caer o abandonar cada skill sin lastimarte', grupo: 'Skills y técnica', desde: 'nuevo' },
+  { id: 'senales', nombre: 'Señales clave', desc: 'Una frase por skill, dicha en voz alta antes de la serie', grupo: 'Skills y técnica', desde: 'regular' },
   { id: 'agarres', nombre: 'Guía de agarres', desc: 'Prono, supino, neutro y falso', grupo: 'Skills y técnica', desde: 'regular' },
   { id: 'bandas', nombre: 'Bandas elásticas', desc: 'Qué banda usas y cómo baja la ayuda', grupo: 'Skills y técnica', desde: 'regular' },
   { id: 'arbol', nombre: 'Árbol de skills', desc: 'Qué desbloquea cada skill', grupo: 'Skills y técnica', desde: 'regular' },
   { id: 'faltan', nombre: '¿Qué te falta?', desc: 'Qué te frena para llegar a cada skill', grupo: 'Skills y técnica', desde: 'regular' },
   { id: 'camara', nombre: 'Cámara', desc: 'Contar reps, velocidad, medir holds y comparar vídeos', grupo: 'Skills y técnica', desde: 'avanzado' },
   { id: 'logros', nombre: 'Logros y rangos', desc: 'Medallas y XP, de Novato a Leyenda', grupo: 'Progreso', desde: 'nuevo' },
+  { id: 'cercanas', nombre: 'Skills más cercanas', desc: 'Las tres que tienes más a mano y qué te falta', grupo: 'Progreso', desde: 'nuevo' },
   { id: 'tiempo', nombre: 'Línea de tiempo', desc: 'Cuándo desbloqueaste cada cosa y el cuerpo en el tiempo', grupo: 'Progreso', desde: 'regular' },
   { id: 'balance', nombre: 'Volumen y balance', desc: 'Series por músculo y aviso si descuidas algo', grupo: 'Progreso', desde: 'regular' },
   { id: 'amigos', nombre: 'Amigos y retos', desc: 'Seguir a un compañero y retarse', grupo: 'Perfil', desde: 'regular' },
-  { id: 'kg', nombre: 'Kg, lastre y fuerza relativa', desc: 'Cuántos kg mueves en cada ejercicio', grupo: 'Perfil', desde: 'avanzado' },
+  { id: 'kg', nombre: 'Kg, lastre y fuerza relativa', desc: 'Cuántos kg mueves en cada ejercicio y cómo cambia tu fuerza si cambia tu peso', grupo: 'Perfil', desde: 'avanzado' },
   { id: 'salud', nombre: 'Salud y otras apps', desc: 'Apple Salud, Strava y CSV', grupo: 'Perfil', desde: 'avanzado' },
 ]
 
