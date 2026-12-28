@@ -10,6 +10,7 @@ import { fuerzaConPeso } from '../lib/fuerza'
 import { calcularReto, estadoReto, lunesDe } from '../lib/reto'
 import { HORA_BALANCE, HORA_INICIO, icsAvisosReto, proximoAviso, textoAviso } from '../lib/avisosReto'
 import { pedirPermiso, permisoNotificaciones, type PermisoNoti } from '../lib/notificaciones'
+import { activarPush, actualizarTextosPush, desactivarPush, pushActivo, pushDisponible } from '../lib/push'
 import { guardarReto, pesoActual, registrar } from '../lib/store'
 import { decir, pitido } from '../lib/voz'
 import type { Bloque } from '../lib/rutina'
@@ -21,7 +22,7 @@ export function useAvisosReto(estado: Estado, activo: boolean) {
   const ref = useRef(estado)
   ref.current = estado
   useEffect(() => {
-    if (!activo || permisoNotificaciones() !== 'granted') return
+    if (!activo || permisoNotificaciones() !== 'granted' || pushActivo()) return
     const a = proximoAviso()
     const clave = `skilltracker:aviso-reto:${a.cuando.toISOString()}`
     const t = setTimeout(async () => {
@@ -36,8 +37,27 @@ export function useAvisosReto(estado: Estado, activo: boolean) {
   }, [activo, tick])
 }
 
-function AvisosReto() {
+/** Deja al día en el servidor los textos de los avisos push (reps hechas, reto nuevo…). */
+export function useTextosPush(estado: Estado, activo: boolean) {
+  useEffect(() => {
+    if (!activo || !pushActivo()) return
+    const t = setTimeout(() => void actualizarTextosPush(estado), 4000)
+    return () => clearTimeout(t)
+  }, [estado, activo])
+}
+
+function AvisosReto({ estado }: { estado: Estado }) {
   const [permiso, setPermiso] = useState<PermisoNoti>(() => permisoNotificaciones())
+  const [push, setPush] = useState(pushActivo)
+  const [msg, setMsg] = useState<string | null>(null)
+  const activar = async () => {
+    const p = permiso === 'default' ? await pedirPermiso() : permiso
+    setPermiso(p)
+    if (p !== 'granted' || !pushDisponible) return
+    const r = await activarPush(estado)
+    setPush(r === 'ok')
+    setMsg(r === 'sin-sesion' ? 'Para recibirlos con la app cerrada, inicia sesión en Perfil › Sincronización y vuelve a tocar.' : r === 'error' ? 'No se pudo activar el push; los avisos seguirán con la app abierta.' : null)
+  }
   const descargar = () => {
     const url = new URL('./', document.baseURI).href
     const blob = new Blob([icsAvisosReto(url)], { type: 'text/calendar' })
@@ -51,9 +71,22 @@ function AvisosReto() {
   return (
     <div className="flex flex-col gap-1.5 border-t border-card-2 pt-2">
       {permiso === 'granted' ? (
-        <span className="text-xs text-muted">Avisos activados: {dia}.</span>
+        <>
+          <span className="text-xs text-muted">Avisos activados: {dia}{push ? ', también con la app cerrada (push).' : '.'}</span>
+          {pushDisponible && !push && (
+            <button onClick={activar} className="self-start text-xs font-semibold text-accent">
+              Recibirlos también con la app cerrada
+            </button>
+          )}
+          {push && (
+            <button onClick={async () => { await desactivarPush(); setPush(false) }} className="self-start text-xs text-muted underline">
+              Quitar el push de este dispositivo
+            </button>
+          )}
+          {msg && <span className="text-xs text-red-300">{msg}</span>}
+        </>
       ) : permiso === 'default' ? (
-        <button onClick={async () => setPermiso(await pedirPermiso())} className="self-start text-xs font-semibold text-accent">
+        <button onClick={activar} className="self-start text-xs font-semibold text-accent">
           Activar avisos ({dia})
         </button>
       ) : (
@@ -107,7 +140,7 @@ export function TarjetaReto({ estado, onRegistrar }: { estado: Estado; onRegistr
           </button>
         </>
       )}
-      <AvisosReto />
+      <AvisosReto estado={estado} />
     </div>
   )
 }

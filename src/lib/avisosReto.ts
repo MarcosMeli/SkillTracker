@@ -80,3 +80,13 @@ export function icsAvisosReto(url: string, desde = new Date()): string {
     'END:VCALENDAR',
   ].join('\r\n')
 }
+
+/** Los dos próximos avisos (uno de cada tipo) con su texto, para dejarlos listos en el servidor. */
+export function avisosListos(e: Estado, desde = new Date()): { inicio: { titulo: string; texto: string }; balance: { titulo: string; texto: string } } {
+  const proximo = (tipo: AvisoReto['tipo']): AvisoReto => {
+    let d = new Date(desde.getFullYear(), desde.getMonth(), desde.getDate(), tipo === 'inicio' ? HORA_INICIO : HORA_BALANCE)
+    while (d.getDay() !== (tipo === 'inicio' ? 1 : 0) || d.getTime() <= desde.getTime()) d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, d.getHours())
+    return { cuando: d, tipo }
+  }
+  return { inicio: textoAviso(e, proximo('inicio')), balance: textoAviso(e, proximo('balance')) }
+}

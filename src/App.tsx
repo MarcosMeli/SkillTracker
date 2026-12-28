@@ -13,7 +13,7 @@ import FichaSkill from './components/FichaSkill'
 import AvisoDemo from './components/AvisoDemo'
 import { esPrimeraVez, getEstado, necesitaOnboarding, useEstado } from './lib/store'
 import { useAvisosGtg } from './components/Gtg'
-import { useAvisosReto } from './components/Mejoras'
+import { useAvisosReto, useTextosPush } from './components/Mejoras'
 import { aplicarEstilo, metricaNivel, getSkill } from './lib/catalogo'
 import Perfil from './screens/Perfil'
 import Amigos from './screens/Amigos'
@@ -72,6 +72,7 @@ export default function App() {
   const on = useModulos()
   const conGtg = on('gtg')
   useAvisosReto(estado, on('reto'))
+  useTextosPush(estado, on('reto'))
   useAvisosGtg(useMemo(() => (conGtg ? estado : { ...estado, gtg: undefined }), [estado, conGtg]))
   // 'auto': primera vez en el dispositivo; 'manual': repetir el test desde Perfil
   const [onboarding, setOnboarding] = useState<'auto' | 'manual' | null>(() => (necesitaOnboarding(getEstado()) ? 'auto' : null))

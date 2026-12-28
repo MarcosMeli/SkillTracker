@@ -28,3 +28,22 @@ self.addEventListener('notificationclick', (event) => {
     }),
   )
 })
+
+// Push del servidor (avisos del reto semanal): llega aunque la app esté cerrada.
+self.addEventListener('push', (event) => {
+  let d = {}
+  try {
+    d = event.data ? event.data.json() : {}
+  } catch {
+    d = { titulo: 'SkillTracker', texto: event.data ? event.data.text() : '' }
+  }
+  event.waitUntil(
+    self.registration.showNotification(d.titulo || 'SkillTracker', {
+      body: d.texto || '',
+      icon: 'icon-192.png',
+      badge: 'icon-192.png',
+      tag: 'reto-' + (d.tipo || 'aviso'),
+      data: { url: self.registration.scope },
+    }),
+  )
+})
