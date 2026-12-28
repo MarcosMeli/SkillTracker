@@ -193,6 +193,8 @@ export interface Estado {
   modulos?: ConfigModulos
   /** fecha en que se hizo (o se saltó) el test inicial */
   onboarding?: string
+  /** true si los datos son de ejemplo (primera instalación sin cuenta): no se suben ni se mezclan con los reales */
+  demo?: boolean
   /** reto semanal por lunes (YYYY-MM-DD de la semana) */
   retos?: Record<string, RetoSemanal>
 }

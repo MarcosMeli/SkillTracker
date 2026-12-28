@@ -1,6 +1,6 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
-import { getEstado, onCambioLocal, setEstado } from './store'
+import { estadoVacio, getEstado, onCambioLocal, setEstado } from './store'
 import { fusionar } from './merge'
 import type { Estado } from './types'
 
@@ -48,10 +48,14 @@ async function sincronizar(): Promise<void> {
     const enviados = pendientes
     const { data, error } = await supabase!.from('user_state').select('data').eq('user_id', session!.user.id).maybeSingle()
     if (error) return setStatus('error')
-    const local = getEstado()
+    // datos de ejemplo: nunca se mezclan con la cuenta; manda lo que haya en la nube (o vacío)
+    const local = getEstado().demo ? estadoVacio() : getEstado()
     const remoto = data?.data as Estado | undefined
     let final = local
-    if (remoto) {
+    if (getEstado().demo) {
+      final = remoto ?? estadoVacio()
+      setEstado(final, { remoto: true })
+    } else if (remoto) {
       const r = fusionar(local, remoto)
       final = r.estado
       if (r.traidos || r.conflictos) {
